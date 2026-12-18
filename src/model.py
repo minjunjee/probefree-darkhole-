@@ -108,6 +108,9 @@ class FocalAlign(nn.Module):
         self.register_buffer("Gk", G[idx].contiguous())
         self.register_buffer("J", J.contiguous())
         self.register_buffer("M", M.contiguous())
+        # real-valued stacked copies of J and M (same linear maps, two real mat-vecs instead of three complex ones)
+        self.register_buffer("Jri", torch.cat([J.real, J.imag], 0).float().contiguous(), persistent=False)
+        self.register_buffer("Mri", Minv.float().contiguous(), persistent=False)
         self.register_buffer("AR", AR.float().contiguous())
         self.register_buffer("right", o.m_right.flatten()[idx].float())
         self.register_buffer("left", o.m_left.flatten()[idx].float())
@@ -123,10 +126,12 @@ class FocalAlign(nn.Module):
     def innovation(self, Cn, r, s, eps):
         """Camera innovation back-projected to (amplitude, phase) maps; also log mean contrast R/L."""
         C = Cn.flatten(1)[:, self.idx]
-        E = r.flatten(1).to(CDTYPE) @ self.Gk.T + self.field(s)
-        I = E.real ** 2 + E.imag ** 2
-        dU = E * ((C - I) / (2.0 * I + eps))
-        v = (dU @ self.M.T).real.reshape(-1, 2, self.na, self.na)
+        n = self.idx.numel()
+        # predicted field E = G r + Ga a_hat + G p_hat = J [a_hat ; p_hat + r]   (real / imaginary parts stacked)
+        Eri = torch.cat([s[:, 0].flatten(1), (s[:, 1] + r).flatten(1)], 1) @ self.Jri.T
+        I = Eri[:, :n] ** 2 + Eri[:, n:] ** 2
+        g = (C - I) / (2.0 * I + eps)
+        v = ((Eri * torch.cat([g, g], 1)) @ self.Mri.T).reshape(-1, 2, self.na, self.na)      # Re(M dU)
         lr = torch.log10(((C * self.right).sum(1) / self.right.sum()).clamp_min(1e-9)) + 5.0
         ll = torch.log10(((C * self.left).sum(1) / self.left.sum()).clamp_min(1e-9)) + 5.0
         return v, lr, ll

@@ -1,0 +1,93 @@
+{
+ "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+ "dtype": "float32 / complex64",
+ "batch": 1,
+ "timer": "torch.cuda.Event, mean over 2000 consecutive control steps",
+ "gpu_utilisation_by_other_jobs_before_benchmark_percent": "97",
+ "M3": {
+  "params": 477510,
+  "eager": {
+   "ms_cuda_event": 1.9828565673828125,
+   "ms_wall": 1.9850715529173613,
+   "ms_p50_sync": 2.901677042245865,
+   "ms_p99_sync": 3.0797943472862244
+  },
+  "cuda_graph": {
+   "ms_cuda_event": 0.7411592407226563,
+   "ms_wall": 0.7422876115888357,
+   "ms_p50_sync": 2.6948265731334686,
+   "ms_p99_sync": 2.7330145239830017
+  },
+  "graph_vs_eager_max_abs_diff_rad": 0.0
+ },
+ "M4": {
+  "params": 477510,
+  "eager": {
+   "ms_cuda_event": 1.46620703125,
+   "ms_wall": 1.4673416912555695,
+   "ms_p50_sync": 3.0584223568439484,
+   "ms_p99_sync": 3.2678693532943726
+  },
+  "cuda_graph": {
+   "ms_cuda_event": 0.9063740844726562,
+   "ms_wall": 0.9075283017009497,
+   "ms_p50_sync": 2.797558903694153,
+   "ms_p99_sync": 2.838641405105591
+  },
+  "graph_vs_eager_max_abs_diff_rad": 0.0
+ },
+ "M5a": {
+  "params": 477510,
+  "eager": {
+   "ms_cuda_event": 1.2616536865234376,
+   "ms_wall": 1.262803154066205,
+   "ms_p50_sync": 2.946726977825165,
+   "ms_p99_sync": 3.129146993160248
+  },
+  "cuda_graph": {
+   "ms_cuda_event": 0.798618408203125,
+   "ms_wall": 0.7997658904641867,
+   "ms_p50_sync": 2.7227066457271576,
+   "ms_p99_sync": 2.757582813501358
+  },
+  "graph_vs_eager_max_abs_diff_rad": 0.0
+ },
+ "M5b": {
+  "params": 477510,
+  "eager": {
+   "ms_cuda_event": 1.4562325439453125,
+   "ms_wall": 1.4573843982070684,
+   "ms_p50_sync": 3.0523426830768585,
+   "ms_p99_sync": 3.2566338777542114
+  },
+  "cuda_graph": {
+   "ms_cuda_event": 0.9174501342773438,
+   "ms_wall": 0.918595252558589,
+   "ms_p50_sync": 2.8014667332172394,
+   "ms_p99_sync": 2.8377510607242584
+  },
+  "graph_vs_eager_max_abs_diff_rad": 0.0,
+  "compiled": {
+   "ms_cuda_event": 0.6873770141601563,
+   "ms_wall": 0.6885253433138132,
+   "ms_p50_sync": 2.6713721454143524,
+   "ms_p99_sync": 2.7143582701683044
+  }
+ },
+ "M6": {
+  "params": 477510,
+  "eager": {
+   "ms_cuda_event": 1.1409180908203125,
+   "ms_wall": 1.1420377530157566,
+   "ms_p50_sync": 2.894379198551178,
+   "ms_p99_sync": 3.040030598640442
+  },
+  "cuda_graph": {
+   "ms_cuda_event": 0.7370693359375,
+   "ms_wall": 0.7371459919959307,
+   "ms_p50_sync": 2.6929713785648346,
+   "ms_p99_sync": 2.731144428253174
+  },
+  "graph_vs_eager_max_abs_diff_rad": 0.0
+ }
+}

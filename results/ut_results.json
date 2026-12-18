@@ -32,14 +32,14 @@
     },
     "D8_1.65um": {
       "sigma_I": 0.17266933619976044,
-      "energy_err_full_grid": 2.384185791015625e-07,
+      "energy_err_full_grid": 1.7881393432617188e-07,
       "pupil_mean_I_err": 0.00015163421630859375,
       "alias_metric(<pi)": 0.03110176727053895,
       "sigma_I_h0": 5.145651584825828e-07
     },
     "D4_1.65um": {
       "sigma_I": 0.1786527782678604,
-      "energy_err_full_grid": 2.384185791015625e-07,
+      "energy_err_full_grid": 1.1920928955078125e-07,
       "pupil_mean_I_err": 7.43865966796875e-05,
       "alias_metric(<pi)": 0.1244070690821558,
       "sigma_I_h0": 5.101097144688538e-07

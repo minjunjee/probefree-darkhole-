@@ -22,15 +22,26 @@ from .model import Controller2D, NeuralController, VARIANTS
 AI = ["M3", "M4", "M5a", "M5b", "M6"]
 BURN = 20
 PLANET = (6.0, 0.0)
+# Reference apertures for the planet SNR: same separation (5.8-6.1 lam/D), inside the right half-plane, non-overlapping,
+# and all on the 0.5 lam/D pixel-corner lattice like the planet, so every aperture covers the same 12-pixel footprint
+# (apertures at arbitrary sub-pixel positions cover different pixel counts and bias the SNR).
+REFS = [(5.5, 2.5), (4.5, 4.0), (3.0, 5.0), (5.5, -2.5), (4.5, -4.0), (3.0, -5.0)]
+
+
+_MODELS = {}
 
 
 def load_model(o, R, variant, seed, tag=""):
-    path = os.path.join(ROOT, "ckpt", f"{variant}{tag}_s{seed}.pt")
-    if not os.path.exists(path):
-        return None
-    m = Controller2D(o, variant, R=R).to(o.device)
-    m.load_state_dict(torch.load(path, map_location=o.device)["model"])
-    return m.eval()
+    """Load a trained controller (cached: its fixed optical buffers depend only on telescope / DM / coronagraph)."""
+    key = (variant, seed, tag)
+    if key not in _MODELS:
+        path = os.path.join(ROOT, "ckpt", f"{variant}{tag}_s{seed}.pt")
+        if not os.path.exists(path):
+            return None
+        m = Controller2D(o, variant, R=R).to(o.device)
+        m.load_state_dict(torch.load(path, map_location=o.device)["model"])
+        _MODELS[key] = m.eval()
+    return _MODELS[key]
 
 
 def controllers(o, R, Pm, gain, leak, seeds, tag="", extra=True, ai=AI):
@@ -71,7 +82,7 @@ def radial_curve(o, img, half=None, rmin=2, rmax=15):
 def planet_snr(o, res, ep, contrast, n_frames, seed=0):
     """Aperture-photometry detection SNR of a planet at PLANET after n_frames of integration.
 
-    Noise = spatial std of 8 reference apertures at the same separation inside the right half-plane
+    Noise = spatial std of the 6 reference apertures REFS at the same separation inside the right half-plane
     (same long-exposure image, includes speckle + photon + read noise), small-sample corrected.
     """
     g = torch.Generator(device=o.device).manual_seed(seed)
@@ -81,13 +92,8 @@ def planet_snr(o, res, ep, contrast, n_frames, seed=0):
         mean.shape, device=o.device, generator=g)
     rad = 0.8
     ap = lambda ux, uy: (((o.U - ux) ** 2 + (o.V - uy) ** 2) <= rad ** 2).float()
-    r0 = math.hypot(*PLANET)
     sig = (cnt * ap(*PLANET)).sum((-2, -1))
-    refs = []
-    for k in (1, 2, 3, 4):
-        for sgn in (1, -1):
-            th = sgn * k * 1.5 / r0
-            refs.append((cnt * ap(r0 * math.cos(th), r0 * math.sin(th))).sum((-2, -1)))
+    refs = [(cnt * ap(ux, uy)).sum((-2, -1)) for ux, uy in REFS]
     refs = torch.stack(refs, 1)
     snr = (sig - refs.mean(1)) / (refs.std(1) * math.sqrt(1 + 1 / refs.shape[1]) + 1e-9)
     return snr
@@ -109,7 +115,9 @@ def evaluate_set(o, R, Pm, gain, leak, ep, cs, planet=True, broadband=False, snr
                 s[f"snr_{c:.0e}_median"] = snr.median().item()
                 s[f"det5_{c:.0e}"] = (snr > 5).float().mean().item()
         out[name] = s
-        out[name]["_img"] = res["img"].mean(0).cpu()
+        out[name]["_img"] = {"mean": res["img"].mean(0).cpu(), "ep0": res["img"][0].cpu()}
+        if planet:                                   # off-axis (planet) image for unit flux ratio
+            out[name]["_img"].update(planet_mean=res["planet_img"].mean(0).cpu(), planet_ep0=res["planet_img"][0].cpu())
     return out
 
 
@@ -148,7 +156,7 @@ def md_table(agg, lat=None, order=("M0", "M1", "M2", "ideal_pred", "M3", "M4", "
 
 
 @torch.no_grad()
-def latency(o, R, variant="M5b", seed=0, n=3000):
+def latency(o, R, variant="M5b", seed=0, n=2000, compiled=False):
     """Batch-1 latency of one full control step (torch.cuda.Event), eager and as a static CUDA graph (both FP32)."""
     from .deploy import GraphedController, equivalence, time_step
     m = load_model(o, R, variant, seed) or Controller2D(o, variant, R=R).to(o.device).eval()
@@ -165,6 +173,19 @@ def latency(o, R, variant="M5b", seed=0, n=3000):
     full = {**obs, "c_app": c, "c_last": c}
     out = {"params": m.n_params(), "eager": time_step(eager, n), "cuda_graph": time_step(lambda: fast.step(full), n),
            "graph_vs_eager_max_abs_diff_rad": equivalence(m, ns, nd)}
+    if compiled:                                         # optional: TorchInductor kernel fusion + CUDA graph
+        try:
+            fn = torch.compile(m.act, mode="reduce-overhead")
+            cbox = {"st": m.init_state(1, c)}
+
+            def comp():
+                torch.compiler.cudagraph_mark_step_begin()
+                _, st, _ = fn(obs, c, c, cbox["st"])
+                cbox["st"] = {k: v.clone() for k, v in st.items()}
+
+            out["compiled"] = time_step(comp, n)
+        except Exception as ex:
+            out["compiled"] = {"error": str(ex)[:300]}
     return out
 
 
@@ -178,6 +199,8 @@ def main():
     ap.add_argument("--seeds", type=int, nargs="+", default=[0])
     ap.add_argument("--episodes", type=int, default=50)
     ap.add_argument("--out", default="")
+    ap.add_argument("--sweep_b", type=int, default=24, help="episodes per sweep point")
+    ap.add_argument("--only", default="", help="comma-separated sweep groups to run (default: all)")
     args = ap.parse_args()
     dev = "cuda"
     cfg = MAIN
@@ -186,9 +209,17 @@ def main():
     os.makedirs(os.path.join(ROOT, "results"), exist_ok=True)
 
     if args.mode == "latency":
-        res = {"gpu": torch.cuda.get_device_name(0), "dtype": "float32 / complex64", "batch": 1}
+        import subprocess
+        try:        # the benchmark GPU may be shared with other jobs; record it so the numbers can be read correctly
+            q = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits", "-i",
+                                os.environ.get("CUDA_VISIBLE_DEVICES", "0")], capture_output=True, text=True).stdout.strip()
+        except Exception:
+            q = "unknown"
+        res = {"gpu": torch.cuda.get_device_name(0), "dtype": "float32 / complex64", "batch": 1,
+               "timer": "torch.cuda.Event, mean over 2000 consecutive control steps",
+               "gpu_utilisation_by_other_jobs_before_benchmark_percent": q}
         for v in AI:
-            res[v] = latency(o, R, v)
+            res[v] = latency(o, R, v, compiled=(v == "M5b"))
             print(v, json.dumps(res[v]), flush=True)
         json.dump(res, open(os.path.join(ROOT, "results", args.out or "latency.json"), "w"), indent=1)
         return
@@ -215,16 +246,19 @@ def main():
         return
 
     # ---------------- sweeps ----------------
-    B, T = 24, WARM + BURN + 120
-    out = {}
+    B, T = args.sweep_b, WARM + BURN + 120
     path = os.path.join(ROOT, "results", args.out or "sweeps.json")
+    only = set(filter(None, args.only.split(",")))
+    out = json.load(open(path)) if (only and os.path.exists(path)) else {}
 
     def run(tag, key, cfg_i=None, cs_tag="", ai=AI, **epkw):
+        if only and tag not in only:
+            return
         c = cfg if cfg_i is None else cfg_i
         oo, RR, PP = (o, R, Pm) if cfg_i is None else setup(c, dev)
         cs = controllers(oo, RR, PP, gain, leak, args.seeds, tag=cs_tag, ai=ai)
         bb = "lam_ratios" in epkw and len(epkw["lam_ratios"]) > 1
-        ep = generate_episode(c, oo, B if not bb else 12, T, seed=SEED_TEST + 1, predict=True, **epkw)
+        ep = generate_episode(c, oo, B if not bb else max(2, B // 2), T, seed=SEED_TEST + 1, predict=True, **epkw)
         tab = evaluate_set(oo, RR, PP, gain, leak, ep, cs, planet=not bb, broadband=bb)
         for v in tab.values():
             v.pop("_img")

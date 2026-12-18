@@ -47,16 +47,40 @@ def _logfmt(v, _):
     return f"$10^{{{int(round(e))}}}$" if abs(e - round(e)) < 1e-6 else ""
 
 
+def _logfmt_minor(v, _):
+    if v <= 0:
+        return ""
+    e = int(np.floor(np.log10(v) + 1e-9))
+    m = v / 10.0 ** e
+    return f"${int(round(m))}\\times10^{{{e}}}$" if min(abs(m - 2), abs(m - 5)) < 1e-6 else ""
+
+
+def _fix_log_axis(axis, lim):
+    axis.set_major_formatter(plt.FuncFormatter(_logfmt))
+    span = abs(np.log10(lim[1] / lim[0]))
+    axis.set_minor_formatter(plt.FuncFormatter(_logfmt_minor) if span < 1.6 else plt.NullFormatter())
+
+
 def save(fig, name):
     os.makedirs(FIG, exist_ok=True)
     for ax in fig.axes:                      # mathtext minus sign needs the DejaVu math font
         if ax.get_xscale() == "log" and not ax.get_xticklabels()[0].get_text().isdigit():
-            ax.xaxis.set_major_formatter(plt.FuncFormatter(_logfmt))
+            _fix_log_axis(ax.xaxis, ax.get_xlim())
         if ax.get_yscale() == "log":
-            ax.yaxis.set_major_formatter(plt.FuncFormatter(_logfmt))
-    fig.savefig(os.path.join(FIG, name), bbox_inches="tight", facecolor="white")
+            _fix_log_axis(ax.yaxis, ax.get_ylim())
+    fig.savefig(os.path.join(FIG, name), dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     print("saved", name)
+
+
+def _spread(vals, min_ratio):
+    """Push direct labels apart on a log axis: returns label positions >= min_ratio apart (order preserved)."""
+    order = np.argsort(vals)
+    pos = np.array(vals, float)
+    for a, b in zip(order[:-1], order[1:]):
+        if pos[b] < pos[a] * min_ratio:
+            pos[b] = pos[a] * min_ratio
+    return pos
 
 
 # ------------------------------------------------------------------ Fig 1
@@ -249,7 +273,8 @@ def _dh_outline(ax, rin=3, rout=12, xmin=2):
     ax.plot([xmin, xmin], [-math.sqrt(rout ** 2 - xmin ** 2), math.sqrt(rout ** 2 - xmin ** 2)], color="white", lw=0.5, ls=":")
 
 
-def fig3(name="main_seeds012"):
+def fig3(name="main_seeds012", planet_contrast=3e-5):
+    """Single 200-ms exposure of one test episode per controller, same log colour scale, with a planet injected."""
     import torch
     if not os.path.exists(os.path.join(RES, name + "_images.pt")):
         name = "main_seeds0"
@@ -259,20 +284,21 @@ def fig3(name="main_seeds012"):
     ext = [-16, 16, -16, 16]
     for ax, m in zip(axs.flat, ["M0", "M1", "M2", "M3", "M4", "M5a", "M5b", "M6"]):
         key = m if m in imgs else next(k for k in imgs if k.startswith(m + "/"))
-        im = ax.imshow(np.log10(imgs[key].numpy() + 1e-10), origin="lower", extent=ext, cmap=IMG, vmin=-7.0, vmax=-3.5)
+        im_ = imgs[key]["ep0"] + planet_contrast * imgs[key]["planet_ep0"]
+        im = ax.imshow(np.log10(im_.numpy() + 1e-10), origin="lower", extent=ext, cmap=IMG, vmin=-6.2, vmax=-4.0)
         _dh_outline(ax)
-        ax.add_patch(Circle((6, 0), 1.0, fc="none", ec="#f2a600", lw=1.2))
-        ax.set_title(f"{LAB[m]}\n$C_R$={agg[m]['C_right']:.1e}   $C_L$={agg[m]['C_left']:.1e}", fontsize=8.5)
+        ax.add_patch(Circle((6, 0), 1.6, fc="none", ec="#f2a600", lw=1.0))
+        ax.set_title(f"{LAB[m]}\n$C_R$={agg[m]['C_right']:.1e}   SNR={agg[m]['snr_3e-05']:.1f}", fontsize=8.5)
         ax.set_xticks([-12, -6, 0, 6, 12])
         ax.set_yticks([-12, -6, 0, 6, 12])
         for s in ax.spines.values():
             s.set_visible(False)
     for ax in axs[1]:
-        ax.set_xlabel("λ/D")
+        ax.set_xlabel("$\\lambda$/D")
     cb = fig.colorbar(im, ax=axs, shrink=0.8, pad=0.015)
-    cb.set_label("log10 대비 (200 ms 평균, 50 에피소드 평균)")
-    fig.suptitle("Fig 3. 코로나그래프 초점면 영상 (동일 컬러바) — 노란 원: 숨겨진 외계행성 위치 (+6 λ/D), 점선: 다크홀 경계",
-                 x=0.02, ha="left", fontsize=11)
+    cb.set_label("log10 대비 (테스트 에피소드 1개, 200 ms 노출)")
+    fig.suptitle(f"Fig 3. 코로나그래프 초점면 영상 (동일 컬러바) — 노란 원 안: 대비 {planet_contrast:.0e} 행성을 +6 $\\lambda$/D에 주입, 점선: 다크홀 경계\n"
+                 "제목의 $C_R$, SNR은 테스트 50 에피소드 평균", x=0.02, ha="left", fontsize=10.5)
     save(fig, "fig3_focal_images.png")
 
 
@@ -297,15 +323,19 @@ def fig4(name="main_seeds012"):
     ax.set_title("(a) 위상 RMS vs 다크홀 대비: 파면이 더 평평하다고 더 어두운 것은 아니다", loc="left")
     ax = axs[0, 1]
     x = np.arange(len(ORDER))
-    ax.bar(x - 0.2, [agg[m]["C_right"] for m in ORDER], 0.38, color="#257de0", label="우측(관측) $C_{right}$")
-    ax.bar(x + 0.2, [agg[m]["C_left"] for m in ORDER], 0.38, color="#f47230", label="좌측(희생) $C_{left}$")
+    dx = 0.14
+    for i, m in enumerate(ORDER):
+        ax.plot([i - dx, i + dx], [agg[m]["C_right"], agg[m]["C_left"]], color="#c2c2c2", lw=2, zorder=1)
+    ax.plot(x - dx, [agg[m]["C_right"] for m in ORDER], "o", color="#257de0", ms=10, mec="white", mew=1, label="우측(관측) $C_{right}$", zorder=3)
+    ax.plot(x + dx, [agg[m]["C_left"] for m in ORDER], "s", color="#f47230", ms=9, mec="white", mew=1, label="좌측(희생) $C_{left}$", zorder=2)
     ax.set_yscale("log")
     ax.set_xticks(x)
     ax.set_xticklabels(ORDER)
+    ax.set_xlim(-0.6, len(ORDER) - 0.4)
     ax.grid(axis="y")
-    ax.legend()
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=2, frameon=False)
     ax.set_ylabel("평균 대비")
-    ax.set_title("(b) 좌/우 반평면 비대칭 (트레이드오프)", loc="left")
+    ax.set_title("(b) 좌/우 반평면 비대칭: 왼쪽을 희생해 오른쪽을 어둡게", loc="left")
     ax = axs[1, 0]
     sw_path = os.path.join(RES, "sweeps.json")
     if os.path.exists(sw_path):
@@ -319,8 +349,11 @@ def fig4(name="main_seeds012"):
                         groups.append(f"{m}\n{tag}")
                         vals.append((sw[src]["0"][k]["C_right"], sw[src]["25"][k]["C_right"], m))
         xx = np.arange(len(groups))
-        ax.bar(xx - 0.2, [v[0] for v in vals], 0.38, color="#84b9f3", label="NCPA 0 nm")
-        ax.bar(xx + 0.2, [v[1] for v in vals], 0.38, color="#0e3d7e", label="NCPA 25 nm RMS")
+        for i, v in enumerate(vals):
+            ax.plot([i, i], [v[0], v[1]], color="#c2c2c2", lw=2, zorder=1)
+        ax.plot(xx, [v[0] for v in vals], "o", color="#84b9f3", ms=10, mec="white", mew=1, label="NCPA 0 nm", zorder=3)
+        ax.plot(xx, [v[1] for v in vals], "o", color="#0e3d7e", ms=10, mec="white", mew=1, label="NCPA 25 nm RMS", zorder=3)
+        ax.set_xlim(-0.6, len(groups) - 0.4)
         if "ncpa_nm" in sw:
             for nc, ls in (("0", ":"), ("25", "--")):
                 ax.axhline(sw["ncpa_nm"][nc]["M2"]["C_right"], color="#f47230", lw=1.2, ls=ls)
@@ -335,14 +368,21 @@ def fig4(name="main_seeds012"):
     ax = axs[1, 1]
     r = np.arange(2, 15) + 0.5
     pr = d["per_run"]
-    for m in ["M1", "M2", "M3", "M4", "M5a", "M5b", "M6"]:
+    names = ["M1", "M2", "M3", "M4", "M5a", "M5b", "M6"]
+    ys = {}
+    for m in names:
         runs = [v["radial_right"] for k, v in pr.items() if k.split("/")[0] == m]
-        y = np.mean(np.array(runs), 0)
-        ax.plot(r, y, "-", marker=MRK[m], color=COL[m], lw=2, ms=5, mec="white", mew=0.6)
-        ax.text(r[-1] + 0.25, y[-1], m, fontsize=8, va="center")
+        ys[m] = np.mean(np.array(runs), 0)
+        ax.plot(r, ys[m], "-", marker=MRK[m], color=COL[m], lw=2, ms=5, mec="white", mew=0.6)
+    lab = _spread([ys[m][-1] for m in names], 1.27)
+    for m, yl in zip(names, lab):
+        ax.plot([r[-1] + 0.1, r[-1] + 0.45], [ys[m][-1], yl], color="#c2c2c2", lw=0.6)
+        ax.text(r[-1] + 0.5, yl, m, fontsize=8, va="center")
+    ax.axvspan(3, 12, color="#f0f0f0", zorder=0)
+    ax.text(7.5, 0.985, "다크홀 범위 3–12 $\\lambda$/D", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=8, color="#666666")
     ax.set_yscale("log")
     ax.grid(True)
-    ax.set_xlim(2, 16.3)
+    ax.set_xlim(2, 16.6)
     ax.set_xlabel("각분리 [λ/D]")
     ax.set_ylabel("우측 반평면 대비")
     ax.set_title("(d) 반경 방향 대비 곡선 (우측 반평면)", loc="left")

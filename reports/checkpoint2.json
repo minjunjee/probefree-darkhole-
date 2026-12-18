@@ -1,0 +1,237 @@
+{
+ "checkpoint": 2,
+ "n_test_episodes": 50,
+ "frames_scored": 200,
+ "metrics": {
+  "M0": {
+   "phase_rms_rad": 2.680217742919922,
+   "phase_rms_nm": 703.8403388747088,
+   "strehl": 0.03650689125061035,
+   "C_right": 0.0011907381704077125,
+   "C_left": 0.001194528304040432,
+   "C_right_throughput_normalised": 0.15053969621658325,
+   "exoplanet_snr_1e-4": -0.07329978048801422,
+   "exoplanet_snr_3e-5": -0.07743353396654129,
+   "exoplanet_snr_1e-5": -0.0786142349243164,
+   "detect_frac_snr5_3e-5": 0.0,
+   "inference_ms": null,
+   "n_seeds": 1
+  },
+  "M1": {
+   "phase_rms_rad": 0.2752673625946045,
+   "phase_rms_nm": 72.28676635752066,
+   "strehl": 0.9196779131889343,
+   "C_right": 3.320944597362541e-05,
+   "C_left": 3.0636387236882e-05,
+   "C_right_throughput_normalised": 3.619723065639846e-05,
+   "exoplanet_snr_1e-4": 3.0339202880859375,
+   "exoplanet_snr_3e-5": 1.0539301633834839,
+   "exoplanet_snr_1e-5": 0.48651838302612305,
+   "detect_frac_snr5_3e-5": 0.03999999910593033,
+   "inference_ms": null,
+   "n_seeds": 1
+  },
+  "M2": {
+   "phase_rms_rad": 0.15308170020580292,
+   "phase_rms_nm": 40.20012031969749,
+   "strehl": 0.9711171984672546,
+   "C_right": 8.164694008883089e-06,
+   "C_left": 8.186229024431668e-06,
+   "C_right_throughput_normalised": 8.410700502281543e-06,
+   "exoplanet_snr_1e-4": 19.107879638671875,
+   "exoplanet_snr_3e-5": 6.075499057769775,
+   "exoplanet_snr_1e-5": 2.2445757389068604,
+   "detect_frac_snr5_3e-5": 0.5799999833106995,
+   "inference_ms": null,
+   "n_seeds": 1
+  },
+  "ideal_pred": {
+   "phase_rms_rad": 0.20892180502414703,
+   "phase_rms_nm": 54.86404768230239,
+   "strehl": 0.951138973236084,
+   "C_right": 1.0923631634796038e-05,
+   "C_left": 1.0936541912087705e-05,
+   "C_right_throughput_normalised": 1.1492285921121947e-05,
+   "exoplanet_snr_1e-4": 18.454906463623047,
+   "exoplanet_snr_3e-5": 5.8298258781433105,
+   "exoplanet_snr_1e-5": 2.1689000129699707,
+   "detect_frac_snr5_3e-5": 0.5,
+   "inference_ms": null,
+   "n_seeds": 1
+  },
+  "M3": {
+   "phase_rms_rad": 0.20496609807014465,
+   "phase_rms_nm": 53.82525666230082,
+   "strehl": 0.9518495202064514,
+   "C_right": 1.2633133337658364e-05,
+   "C_left": 1.263692684005946e-05,
+   "C_right_throughput_normalised": 1.327874451817479e-05,
+   "exoplanet_snr_1e-4": 17.177658081054688,
+   "exoplanet_snr_3e-5": 5.36756706237793,
+   "exoplanet_snr_1e-5": 1.9993417263031006,
+   "detect_frac_snr5_3e-5": 0.5,
+   "inference_ms": 0.7411592407226563,
+   "n_seeds": 1
+  },
+  "M4": {
+   "phase_rms_rad": 0.2122308611869812,
+   "phase_rms_nm": 55.73302454702059,
+   "strehl": 0.9495136141777039,
+   "C_right": 1.0706705324992072e-05,
+   "C_left": 1.0735900104918983e-05,
+   "C_right_throughput_normalised": 1.128173516917741e-05,
+   "exoplanet_snr_1e-4": 21.695043563842773,
+   "exoplanet_snr_3e-5": 6.621022701263428,
+   "exoplanet_snr_1e-5": 2.362236499786377,
+   "detect_frac_snr5_3e-5": 0.6800000071525574,
+   "inference_ms": 0.9063740844726562,
+   "n_seeds": 1
+  },
+  "M5a": {
+   "phase_rms_rad": 0.2281440645456314,
+   "phase_rms_nm": 59.91192175569755,
+   "strehl": 0.9427480697631836,
+   "C_right": 4.285850991436746e-06,
+   "C_left": 3.0613351555075496e-05,
+   "C_right_throughput_normalised": 4.548475772025995e-06,
+   "exoplanet_snr_1e-4": 64.9020004272461,
+   "exoplanet_snr_3e-5": 18.106264114379883,
+   "exoplanet_snr_1e-5": 5.749780654907227,
+   "detect_frac_snr5_3e-5": 0.9799999594688416,
+   "inference_ms": 0.798618408203125,
+   "n_seeds": 1
+  },
+  "M5b": {
+   "phase_rms_rad": 0.2210572361946106,
+   "phase_rms_nm": 58.050880546898114,
+   "strehl": 0.9457371234893799,
+   "C_right": 4.545639967545867e-06,
+   "C_left": 3.06796828226652e-05,
+   "C_right_throughput_normalised": 4.809090569324326e-06,
+   "exoplanet_snr_1e-4": 64.17068481445312,
+   "exoplanet_snr_3e-5": 18.34193229675293,
+   "exoplanet_snr_1e-5": 5.923760414123535,
+   "detect_frac_snr5_3e-5": 1.0,
+   "inference_ms": 0.9174501342773438,
+   "n_seeds": 1
+  },
+  "M6": {
+   "phase_rms_rad": 0.2245144248008728,
+   "phase_rms_nm": 58.95875782911267,
+   "strehl": 0.9443747997283936,
+   "C_right": 5.920699095440796e-06,
+   "C_left": 3.0436594897764735e-05,
+   "C_right_throughput_normalised": 6.272010523389326e-06,
+   "exoplanet_snr_1e-4": 30.848045349121094,
+   "exoplanet_snr_3e-5": 9.118215560913086,
+   "exoplanet_snr_1e-5": 2.9944140911102295,
+   "detect_frac_snr5_3e-5": 0.7999999523162842,
+   "inference_ms": 0.7370693359375,
+   "n_seeds": 1
+  }
+ },
+ "ratios": {
+  "C_right_M1_over_M5b": 7.305780090532503,
+  "C_right_M2_over_M5b": 1.7961594114747066,
+  "C_right_M3_over_M5b": 2.7791759637485836,
+  "C_right_M4_over_M5b": 2.3553790888486237,
+  "C_right_M5a_over_M5b": 0.9428487566186686,
+  "C_right_M6_over_M5b": 1.3025006682694462,
+  "C_right_ideal_pred_over_M5b": 2.403100930295095,
+  "M5b_left_over_right": 6.749254899575509
+ },
+ "latency": {
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "dtype": "float32 / complex64",
+  "batch": 1,
+  "timer": "torch.cuda.Event, mean over 2000 consecutive control steps",
+  "gpu_utilisation_by_other_jobs_before_benchmark_percent": "97",
+  "M3": {
+   "params": 477510,
+   "eager": {
+    "ms_cuda_event": 1.9828565673828125,
+    "ms_wall": 1.9850715529173613,
+    "ms_p50_sync": 2.901677042245865,
+    "ms_p99_sync": 3.0797943472862244
+   },
+   "cuda_graph": {
+    "ms_cuda_event": 0.7411592407226563,
+    "ms_wall": 0.7422876115888357,
+    "ms_p50_sync": 2.6948265731334686,
+    "ms_p99_sync": 2.7330145239830017
+   },
+   "graph_vs_eager_max_abs_diff_rad": 0.0
+  },
+  "M4": {
+   "params": 477510,
+   "eager": {
+    "ms_cuda_event": 1.46620703125,
+    "ms_wall": 1.4673416912555695,
+    "ms_p50_sync": 3.0584223568439484,
+    "ms_p99_sync": 3.2678693532943726
+   },
+   "cuda_graph": {
+    "ms_cuda_event": 0.9063740844726562,
+    "ms_wall": 0.9075283017009497,
+    "ms_p50_sync": 2.797558903694153,
+    "ms_p99_sync": 2.838641405105591
+   },
+   "graph_vs_eager_max_abs_diff_rad": 0.0
+  },
+  "M5a": {
+   "params": 477510,
+   "eager": {
+    "ms_cuda_event": 1.2616536865234376,
+    "ms_wall": 1.262803154066205,
+    "ms_p50_sync": 2.946726977825165,
+    "ms_p99_sync": 3.129146993160248
+   },
+   "cuda_graph": {
+    "ms_cuda_event": 0.798618408203125,
+    "ms_wall": 0.7997658904641867,
+    "ms_p50_sync": 2.7227066457271576,
+    "ms_p99_sync": 2.757582813501358
+   },
+   "graph_vs_eager_max_abs_diff_rad": 0.0
+  },
+  "M5b": {
+   "params": 477510,
+   "eager": {
+    "ms_cuda_event": 1.4562325439453125,
+    "ms_wall": 1.4573843982070684,
+    "ms_p50_sync": 3.0523426830768585,
+    "ms_p99_sync": 3.2566338777542114
+   },
+   "cuda_graph": {
+    "ms_cuda_event": 0.9174501342773438,
+    "ms_wall": 0.918595252558589,
+    "ms_p50_sync": 2.8014667332172394,
+    "ms_p99_sync": 2.8377510607242584
+   },
+   "graph_vs_eager_max_abs_diff_rad": 0.0,
+   "compiled": {
+    "ms_cuda_event": 0.6873770141601563,
+    "ms_wall": 0.6885253433138132,
+    "ms_p50_sync": 2.6713721454143524,
+    "ms_p99_sync": 2.7143582701683044
+   }
+  },
+  "M6": {
+   "params": 477510,
+   "eager": {
+    "ms_cuda_event": 1.1409180908203125,
+    "ms_wall": 1.1420377530157566,
+    "ms_p50_sync": 2.894379198551178,
+    "ms_p99_sync": 3.040030598640442
+   },
+   "cuda_graph": {
+    "ms_cuda_event": 0.7370693359375,
+    "ms_wall": 0.7371459919959307,
+    "ms_p50_sync": 2.6929713785648346,
+    "ms_p99_sync": 2.731144428253174
+   },
+   "graph_vs_eager_max_abs_diff_rad": 0.0
+  }
+ },
+ "markdown_table": "| ID | Phase RMS (rad / nm) | Strehl | C_right | C_left | Exoplanet SNR (1e-4 / 3e-5) | Inference (ms) |\n|:--|--:|--:|--:|--:|--:|--:|\n| M0 보정 없음 | 2.680 / 704 | 0.037 | 1.19e-03 | 1.19e-03 | -0.1 / -0.1 | 해당 없음 |\n| M1 적분 제어기 | 0.275 / 72 | 0.920 | 3.32e-05 | 3.06e-05 | 3.0 / 1.1 | 해당 없음 |\n| M2 위상 오라클 (지연 0) | 0.153 / 40 | 0.971 | 8.16e-06 | 8.19e-06 | 19.1 / 6.1 | 해당 없음 |\n| 참고: 이상적 위상 예측기 | 0.209 / 55 | 0.951 | 1.09e-05 | 1.09e-05 | 18.5 / 5.8 | 해당 없음 |\n| M3 AI-위상 MSE | 0.205 / 54 | 0.952 | 1.26e-05 | 1.26e-05 | 17.2 / 5.4 | 0.74 |\n| M4 AI-전방향 DH | 0.212 / 56 | 0.950 | 1.07e-05 | 1.07e-05 | 21.7 / 6.6 | 0.91 |\n| M5a AI-반평면 (동공 밝기) | 0.228 / 60 | 0.943 | 4.29e-06 | 3.06e-05 | 64.9 / 18.1 | 0.80 |\n| **M5b AI-반평면 (초점면, 제안)** | 0.221 / 58 | 0.946 | 4.55e-06 | 3.07e-05 | 64.2 / 18.3 | 0.92 |\n| M6 AI-반평면 (기울기만) | 0.225 / 59 | 0.944 | 5.92e-06 | 3.04e-05 | 30.8 / 9.1 | 0.74 |"
+}
