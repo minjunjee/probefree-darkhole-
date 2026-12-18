@@ -1,0 +1,7 @@
+# Tested with Python 3.12 and the versions below (CUDA build of PyTorch; one GPU with >= 16 GB is enough).
+torch>=2.5          # tested: 2.16.0+cu132
+numpy
+matplotlib
+imageio
+imageio-ffmpeg      # MP4 writer for Fig 6
+pytest

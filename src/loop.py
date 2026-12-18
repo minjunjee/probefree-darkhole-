@@ -87,15 +87,25 @@ def measure(optics: Optics, E_in: torch.Tensor, cmd: torch.Tensor, n_phot, ncpa=
             noise: bool = True):
     """Apply the DM and produce every sensor output for one frame.
 
-    E_in (B,n,n) complex without pupil mask; cmd (B,na,na). Returns dict with residual field,
-    WFS slopes/intensity, true contrast image C and noisy contrast image Cn.
+    E_in (B,n,n) complex without pupil mask; cmd (B,na,na), or (B,2,na,na) for the two-stage loop.
+    Returns dict with residual field, WFS slopes/intensity, true contrast image C and noisy contrast
+    image Cn; phi_dm is the total DM phase.
     """
     cfg = optics.cfg
+    cmd2 = None
+    if cmd.dim() == 4:          # two-stage loop (M5c): [:, 0] is seen by the WFS, [:, 1] only by the science path
+        cmd, cmd2 = cmd[:, 0], cmd[:, 1]
     phi_dm = optics.dm_phase(cmd)
     E_res = E_in * optics.P * torch.polar(torch.ones_like(phi_dm), -phi_dm)
     n_wfs = None if (not noise or n_phot is None) else n_phot * cfg.wfs_phot_ratio
     gx, gy, isub = optics.wfs(E_res, n_wfs, gen=gen)
-    E_sci = E_res if ncpa is None else E_res * torch.polar(torch.ones_like(ncpa), ncpa)
+    E_sci = E_res
+    if cmd2 is not None:
+        phi2 = optics.dm_phase(cmd2)
+        E_sci = E_sci * torch.polar(torch.ones_like(phi2), -phi2)
+        phi_dm = phi_dm + phi2
+    if ncpa is not None:
+        E_sci = E_sci * torch.polar(torch.ones_like(ncpa), ncpa)
     C = optics.contrast(E_sci)
     Cn = optics.detect(C, n_phot if noise else None, gen=gen)
     return {"phi_dm": phi_dm, "E_res": E_res, "E_sci": E_sci, "gx": gx, "gy": gy, "isub": isub, "C": C, "Cn": Cn}
@@ -140,6 +150,7 @@ def rollout(optics: Optics, ep: Episode, ctrl: Controller, *, t0: int = 0, T: in
     img = torch.zeros(B, cfg.n_det, cfg.n_det, device=dev)
     pimg = torch.zeros_like(img) if planet is not None else None
     frames = [] if keep_frames else None
+    pframes = []
     nacc = 0
     for i in range(T):
         t = t0 + i
@@ -174,7 +185,10 @@ def rollout(optics: Optics, ep: Episode, ctrl: Controller, *, t0: int = 0, T: in
             nacc += 1
             if planet is not None:
                 Ep = m["E_sci"] * optics.tilt(*planet)
-                pimg += optics.contrast(Ep)
+                Cp = optics.contrast(Ep)
+                pimg += Cp
+                if keep_frames:
+                    pframes.append(Cp[0].cpu())
         if keep_frames:
             frames.append(C[0].cpu())
         if not ctrl.zero_delay:
@@ -191,6 +205,8 @@ def rollout(optics: Optics, ep: Episode, ctrl: Controller, *, t0: int = 0, T: in
     out["burn"] = burn
     if keep_frames:
         out["frames"] = torch.stack(frames)
+        if pframes:
+            out["planet_frames"] = torch.stack(pframes)
     return out
 
 

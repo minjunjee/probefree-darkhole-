@@ -1,7 +1,7 @@
 """Assemble the checkpoint tables (Markdown + JSON) and results_summary.json from the result files.
 
     python experiments/make_report.py cp2        # seed-0 table           -> reports/checkpoint2.json
-    python experiments/make_report.py cp3        # 3-seed table + sweeps  -> reports/checkpoint3.json
+    python experiments/make_report.py cp3        # 3-seed table + sweeps  -> reports/checkpoint3.json  (cp4: same content, final)
     python experiments/make_report.py summary    # everything             -> results/results_summary.json
 """
 from __future__ import annotations
@@ -13,10 +13,11 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES, REP = os.path.join(ROOT, "results"), os.path.join(ROOT, "reports")
-ORDER = ["M0", "M1", "M2", "ideal_pred", "M3", "M4", "M5a", "M5b", "M6"]
+ORDER = ["M0", "M1", "M2", "ideal_pred", "M3", "M4", "M5a", "M5b", "M6", "M5c"]
 NAME = {"M0": "M0 보정 없음", "M1": "M1 적분 제어기", "M2": "M2 위상 오라클 (지연 0)", "ideal_pred": "참고: 이상적 위상 예측기",
         "M3": "M3 AI-위상 MSE", "M4": "M4 AI-전방향 DH", "M5a": "M5a AI-반평면 (동공 밝기)",
-        "M5b": "**M5b AI-반평면 (초점면, 제안)**", "M6": "M6 AI-반평면 (기울기만)"}
+        "M5b": "**M5b AI-반평면 (초점면, 제안)**", "M6": "M6 AI-반평면 (기울기만)",
+        "M5c": "보너스 M5c: 2단계 초점면 전용 (1단계 = M3)"}
 
 
 def J(name):
@@ -26,14 +27,24 @@ def J(name):
 
 def latency_ms():
     lat = J("latency.json") or {}
-    return {k: v["cuda_graph"]["ms_cuda_event"] for k, v in lat.items() if isinstance(v, dict) and "cuda_graph" in v}
+    # median per-step time of the CUDA-graph path (the mean also contains waits for other jobs sharing the GPU)
+    ms = {k: v["cuda_graph"].get("ms_event_p50", v["cuda_graph"]["ms_cuda_event"]) for k, v in lat.items()
+          if isinstance(v, dict) and "cuda_graph" in v}
+    if "M5c" in ms and "M3" in ms:          # two networks run one after the other: first stage (M3) + second stage
+        ms["M5c"] = ms["M5c"] + ms["M3"]
+    return ms
 
 
 def pm(a, key, fmt):
-    s = fmt.format(a[key])
-    if key + "_seedstd" in a:
-        s += " ± " + fmt.format(a[key + "_seedstd"])
-    return s
+    """Value with the seed standard deviation; contrasts as (4.55 ± 0.06)e-6."""
+    v, sd = a[key], a.get(key + "_seedstd")
+    if "e" in fmt:
+        ex = math.floor(math.log10(abs(v))) if v else 0
+        if sd is None:
+            return f"{v / 10 ** ex:.2f}e{ex}"
+        return f"({v / 10 ** ex:.2f} ± {sd / 10 ** ex:.2f})e{ex}"
+    s = fmt.format(v).replace("-", "−")
+    return s if sd is None else s + " ± " + fmt.format(sd)
 
 
 def standard_rows(agg, lat):
@@ -58,7 +69,8 @@ def md_table(agg, lat):
     for n in [k for k in ORDER if k in agg]:
         a = agg[n]
         inf = f"{lat[n]:.2f}" if n in lat else "해당 없음"
-        out.append(f"| {NAME[n]} | {a['phase_rms_rad']:.3f} / {a['phase_rms_nm']:.0f} | {a['strehl']:.3f} | {pm(a, 'C_right', '{:.2e}')} | "
+        cr = pm(a, 'C_right', '{:.2e}')
+        out.append(f"| {NAME[n]} | {a['phase_rms_rad']:.3f} / {a['phase_rms_nm']:.0f} | {a['strehl']:.3f} | {'**' + cr + '**' if n == 'M5b' else cr} | "
                    f"{pm(a, 'C_left', '{:.2e}')} | {pm(a, 'snr_1e-04', '{:.1f}')} / {pm(a, 'snr_3e-05', '{:.1f}')} | {inf} |")
     return "\n".join(out)
 
@@ -67,6 +79,7 @@ def sweep_table(sw, group, models=("M1", "M2", "M3", "M4", "M5a", "M5b", "M6"), 
     if group not in sw:
         return ""
     keys = list(sw[group])
+    models = list(models) + [m + "_ncpa" for m in models]
     ms = [m for m in models if m in sw[group][keys[0]]]
     out = ["| " + group + " | " + " | ".join(ms) + " |", "|:--|" + "--:|" * len(ms)]
     for k in keys:
@@ -98,7 +111,7 @@ def main():
     out = {"n_test_episodes": d["n_episodes"], "frames_scored": d["frames_scored"], "metrics": standard_rows(agg, lat),
            "ratios": ratios(agg), "latency": J("latency.json"), "markdown_table": table}
     sw = J("sweeps.json")
-    if mode in ("cp3", "summary") and sw:
+    if mode != "cp2" and sw:
         out["sweeps_C_right"] = {g: {k: {m: {kk: vv for kk, vv in a.items() if kk in ("C_right", "C_right_seedstd", "C_left", "snr_3e-05")}
                                          for m, a in v.items()} for k, v in grp.items()} for g, grp in sw.items()}
         for g in sw:

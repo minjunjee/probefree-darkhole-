@@ -7,6 +7,7 @@ and in the training loss:
     M5a slopes + pupil intensity    -> half-plane dark-hole loss
     M5b slopes + focal plane        -> half-plane dark-hole loss   (probe-free, main)
     M6  slopes only                 -> half-plane dark-hole loss
+    M5c focal plane only            -> half-plane dark-hole loss   (bonus: second stage behind a frozen M3)
 
 Focal-plane <-> pupil alignment (fixed linear layers computed from the optical model, as in EFC):
     G, Ga    Jacobians: DM command / subaperture amplitude (pupil x) -> complex focal field (k)
@@ -41,6 +42,7 @@ VARIANTS = {
     "M5a": dict(fp=False, inten=True, loss="right"),
     "M5b": dict(fp=True, inten=False, loss="right"),
     "M6": dict(fp=False, inten=False, loss="right"),
+    "M5c": dict(fp=True, inten=False, loss="right", wfs=False),
 }
 CH = ["gx", "gy", "r", "d_app", "d_pend", "c_last", "r_prev", "va", "vp", "a_hat", "p_hat", "sR", "logCR", "logCL"]
 N_IN = len(CH)
@@ -123,16 +125,20 @@ class FocalAlign(nn.Module):
     def field(self, s):                      # s (B,2,na,na) -> predicted unseen focal field (B,n)
         return s.flatten(1).to(CDTYPE) @ self.J.T
 
-    def innovation(self, Cn, r, s, eps):
-        """Camera innovation back-projected to (amplitude, phase) maps; also log mean contrast R/L."""
+    def innovation(self, Cn, r, s, eps, halo=None):
+        """Camera innovation back-projected to (amplitude, phase) maps; also log mean contrast R/L.
+
+        halo: relative profile of the incoherent light the estimator cannot model (M5c: first-stage residual)."""
         C = Cn.flatten(1)[:, self.idx]
         n = self.idx.numel()
         # predicted field E = G r + Ga a_hat + G p_hat = J [a_hat ; p_hat + r]   (real / imaginary parts stacked)
         Eri = torch.cat([s[:, 0].flatten(1), (s[:, 1] + r).flatten(1)], 1) @ self.Jri.T
         I = Eri[:, :n] ** 2 + Eri[:, n:] ** 2
-        g = (C - I) / (2.0 * I + eps)
+        cr = ((C * self.right).sum(1) / self.right.sum()).clamp_min(1e-9)
+        # halo (M5c): relative profile times the measured mean of the dark half, which is where the incoherent light shows
+        g = (C - I if halo is None else C - I - halo * cr[:, None]) / (2.0 * I + eps)
         v = ((Eri * torch.cat([g, g], 1)) @ self.Mri.T).reshape(-1, 2, self.na, self.na)      # Re(M dU)
-        lr = torch.log10(((C * self.right).sum(1) / self.right.sum()).clamp_min(1e-9)) + 5.0
+        lr = torch.log10(cr) + 5.0
         ll = torch.log10(((C * self.left).sum(1) / self.left.sum()).clamp_min(1e-9)) + 5.0
         return v, lr, ll
 
@@ -170,33 +176,56 @@ class Controller2D(nn.Module):
         self.mu = nn.Parameter(torch.tensor([0.5, 0.5]))                # innovation gains (amp, phase)
         self.log_eps = nn.Parameter(torch.tensor(math.log(4e-6)))
         self.hid = hid
+        self.wfs = self.flags.get("wfs", True)
         with torch.no_grad():
             nn.init.zeros_(self.head[-1].weight)
             nn.init.zeros_(self.head[-1].bias)
             nn.init.zeros_(self.wind.weight)
             nn.init.zeros_(self.wind.bias)
             nn.init.zeros_(self.lin.weight)
-            self.lin.weight[0, CH.index("r"), 2, 2] = 0.5               # start as an integrator, gain 0.5
+            if self.wfs:
+                self.lin.weight[0, CH.index("r"), 2, 2] = 0.5           # start as an integrator, gain 0.5
+            else:                                                       # M5c: start by following its own estimate
+                self.lin.weight[0, CH.index("sR"), 2, 2] = 1.0
+                self.lin.weight[0, CH.index("c_last"), 2, 2] = -S_C / S_R
+        if not self.wfs:
+            # M5c has no WFS: the only known reference field is that of its own command, so it starts from a small
+            # learned non-zero estimate (otherwise intensity alone carries no sign information), and the first-stage
+            # residual it cannot see enters the innovation as an incoherent halo scaled by the measured dark-half mean.
+            na = optics.cfg.n_act
+            self.s0 = nn.Parameter(torch.cat([0.03 * torch.randn(1, 1, na, na), torch.zeros(1, 1, na, na)], 1))
+            self.log_halo = nn.Parameter(torch.zeros(self.align.idx.numel()))
+            with torch.no_grad():
+                self.mu.copy_(torch.tensor([0.02, 0.0]))   # without a known reference a large gain runs away; start small
 
     def n_params(self) -> int:
         return sum(p.numel() for p in self.parameters())
 
     def init_state(self, B: int, c0: torch.Tensor):
         z = torch.zeros_like(c0)
+        s = torch.zeros(B, 2, *c0.shape[1:], device=c0.device)
+        if not self.wfs:
+            s = s + self.s0 * self.act_mask
         return {"h": torch.zeros(B, self.hid, *c0.shape[1:], device=c0.device), "c_app_prev": c0.clone(),
-                "r_prev": z, "s": torch.zeros(B, 2, *c0.shape[1:], device=c0.device)}
+                "r_prev": z, "s": s}
 
     def act(self, m: dict, c_app, c_last, st):
         """One control step. m: output of loop.measure(). Returns (command, state, aux dict)."""
         fl, al = self.flags, self.align
         na = self.act_mask.shape[0]
-        r = (torch.cat([m["gx"].flatten(1), m["gy"].flatten(1)], 1) @ self.R.T).reshape(-1, na, na)
+        if self.wfs:
+            gx, gy = m["gx"], m["gy"]
+            r = (torch.cat([gx.flatten(1), gy.flatten(1)], 1) @ self.R.T).reshape(-1, na, na)
+            ref, halo = r, None
+        else:                                                         # M5c: no pupil-WFS input at all
+            gx = gy = r = torch.zeros_like(c_app)
+            ref, halo = -c_app, torch.exp(self.log_halo)              # known field = that of its own applied command
         z = torch.zeros_like(r)
         s = st["s"]                                                   # prior for this frame
         u = torch.tanh((self.wind(st["h"]) * self.act_mask).sum((-2, -1)) / self.act_mask.sum())   # pitches / frame
         lr = ll = z[:, 0, 0]
         if fl["fp"]:
-            v, lr, ll = al.innovation(m["Cn"], r, s, torch.exp(self.log_eps))
+            v, lr, ll = al.innovation(m["Cn"], ref, s, torch.exp(self.log_eps), halo)
         elif fl["inten"]:
             v = torch.stack([al.amp_meas(m["isub"]) - s[:, 0], z], 1)
         else:
@@ -204,7 +233,7 @@ class Controller2D(nn.Module):
         s_post = s + self.mu.reshape(1, 2, 1, 1) * v
         sR = al.right_cmd(al.shift(s_post[:, 0], u * self.delay), s_post[:, 1])    # target offset at t + delay
         one = torch.ones_like(r)
-        x = torch.stack([m["gx"] / S_G, m["gy"] / S_G, r / S_R, (c_app - st["c_app_prev"]) / S_R,
+        x = torch.stack([gx / S_G, gy / S_G, r / S_R, (c_app - st["c_app_prev"]) / S_R,
                          (c_last - c_app) / S_R, c_last / S_C, st["r_prev"] / S_R, v[:, 0] / S_A, v[:, 1] / S_R,
                          s_post[:, 0] / S_A, s_post[:, 1] / S_R, sR / S_R,
                          lr.reshape(-1, 1, 1) * one, ll.reshape(-1, 1, 1) * one], 1).clamp(-20.0, 20.0)
@@ -217,6 +246,38 @@ class Controller2D(nn.Module):
         else:
             s_next = s
         return c_new, {"h": h, "c_app_prev": c_app, "r_prev": r, "s": s_next}, {"dc": dc, "s_post": s_post, "s_next": s_next, "u": u}
+
+
+class TwoStage(nn.Module):
+    """M5c: frozen WFS-driven first stage (M3) + focal-plane-only second stage.
+
+    Commands are stacked (B, 2, na, na): [:, 0] first stage, [:, 1] second stage.  The WFS sees the beam before
+    the second-stage correction (on a single DM: WFS reference slopes offset by the known second-stage command),
+    so the first stage does not fight the half-plane offset.  Both stages have the same 2-frame delay.
+    """
+
+    def __init__(self, stage1: Controller2D, stage2: Controller2D):
+        super().__init__()
+        self.s1, self.s2 = stage1.eval().requires_grad_(False), stage2
+        self.variant, self.flags, self.align = stage2.variant, stage2.flags, stage2.align
+
+    def n_params(self) -> int:
+        return self.s2.n_params()
+
+    @staticmethod
+    def _two(c):
+        return c if c.dim() == 4 else torch.stack([c, torch.zeros_like(c)], 1)
+
+    def init_state(self, B: int, c0: torch.Tensor):
+        c0 = self._two(c0)
+        return {"st1": self.s1.init_state(B, c0[:, 0]), "st2": self.s2.init_state(B, c0[:, 1])}
+
+    def act(self, m: dict, c_app, c_last, st):
+        c_app, c_last = self._two(c_app), self._two(c_last)
+        with torch.no_grad():
+            c1, st1, _ = self.s1.act(m, c_app[:, 0], c_last[:, 0], st["st1"])
+        c2, st2, ax = self.s2.act(m, c_app[:, 1], c_last[:, 1], st["st2"])
+        return torch.stack([c1, c2], 1), {"st1": st1, "st2": st2}, ax
 
 
 class NeuralController(Controller):

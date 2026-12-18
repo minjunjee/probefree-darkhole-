@@ -2,92 +2,185 @@
  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
  "dtype": "float32 / complex64",
  "batch": 1,
- "timer": "torch.cuda.Event, mean over 2000 consecutive control steps",
- "gpu_utilisation_by_other_jobs_before_benchmark_percent": "97",
+ "timer": "torch.cuda.Event: ms_cuda_event = mean over 2000 consecutive control steps, ms_event_pXX = per-step percentiles",
+ "gpu_utilisation_by_other_jobs_before_benchmark_percent": "98",
+ "other_processes_on_gpu": 3,
  "M3": {
   "params": 477510,
   "eager": {
-   "ms_cuda_event": 1.9828565673828125,
-   "ms_wall": 1.9850715529173613,
-   "ms_p50_sync": 2.901677042245865,
-   "ms_p99_sync": 3.0797943472862244
+   "ms_cuda_event": 2.16389208984375,
+   "ms_wall": 2.1672774609178305,
+   "ms_event_p10": 0.5468159914016724,
+   "ms_event_p50": 0.5570560097694397,
+   "ms_event_p90": 7.2867841720581055,
+   "ms_event_p99": 7.372799873352051,
+   "ms_p50_sync": 7.271375507116318,
+   "ms_p99_sync": 7.391873747110367
   },
   "cuda_graph": {
-   "ms_cuda_event": 0.7411592407226563,
-   "ms_wall": 0.7422876115888357,
-   "ms_p50_sync": 2.6948265731334686,
-   "ms_p99_sync": 2.7330145239830017
+   "ms_cuda_event": 1.4500994873046875,
+   "ms_wall": 1.453485755249858,
+   "ms_event_p10": 0.3686400055885315,
+   "ms_event_p50": 0.3686400055885315,
+   "ms_event_p90": 7.074431896209717,
+   "ms_event_p99": 7.1976637840271,
+   "ms_p50_sync": 7.0829689502716064,
+   "ms_p99_sync": 7.1889907121658325
   },
   "graph_vs_eager_max_abs_diff_rad": 0.0
  },
  "M4": {
   "params": 477510,
   "eager": {
-   "ms_cuda_event": 1.46620703125,
-   "ms_wall": 1.4673416912555695,
-   "ms_p50_sync": 3.0584223568439484,
-   "ms_p99_sync": 3.2678693532943726
+   "ms_cuda_event": 2.7668544921875,
+   "ms_wall": 2.7695198841392994,
+   "ms_event_p10": 0.6969599723815918,
+   "ms_event_p50": 0.7366399765014648,
+   "ms_event_p90": 7.45136022567749,
+   "ms_event_p99": 7.522687911987305,
+   "ms_p50_sync": 7.439911365509033,
+   "ms_p99_sync": 7.551383227109909
   },
   "cuda_graph": {
-   "ms_cuda_event": 0.9063740844726562,
-   "ms_wall": 0.9075283017009497,
-   "ms_p50_sync": 2.797558903694153,
-   "ms_p99_sync": 2.838641405105591
+   "ms_cuda_event": 1.832308349609375,
+   "ms_wall": 1.8346993774175644,
+   "ms_event_p10": 0.4586560130119324,
+   "ms_event_p50": 0.46134400367736816,
+   "ms_event_p90": 7.192160129547119,
+   "ms_event_p99": 7.2923197746276855,
+   "ms_p50_sync": 7.182363420724869,
+   "ms_p99_sync": 7.289763540029526
   },
   "graph_vs_eager_max_abs_diff_rad": 0.0
  },
  "M5a": {
   "params": 477510,
   "eager": {
-   "ms_cuda_event": 1.2616536865234376,
-   "ms_wall": 1.262803154066205,
-   "ms_p50_sync": 2.946726977825165,
-   "ms_p99_sync": 3.129146993160248
+   "ms_cuda_event": 2.38874365234375,
+   "ms_wall": 2.3910647444427013,
+   "ms_event_p10": 0.603551983833313,
+   "ms_event_p50": 0.6219519972801208,
+   "ms_event_p90": 7.347904205322266,
+   "ms_event_p99": 7.4225921630859375,
+   "ms_p50_sync": 7.326442748308182,
+   "ms_p99_sync": 7.444150745868683
   },
   "cuda_graph": {
-   "ms_cuda_event": 0.798618408203125,
-   "ms_wall": 0.7997658904641867,
-   "ms_p50_sync": 2.7227066457271576,
-   "ms_p99_sync": 2.757582813501358
+   "ms_cuda_event": 1.5575574951171876,
+   "ms_wall": 1.5608866028487682,
+   "ms_event_p10": 0.3947199881076813,
+   "ms_event_p50": 0.39740800857543945,
+   "ms_event_p90": 7.110176086425781,
+   "ms_event_p99": 7.229119777679443,
+   "ms_p50_sync": 7.105372846126556,
+   "ms_p99_sync": 7.211904972791672
   },
   "graph_vs_eager_max_abs_diff_rad": 0.0
  },
  "M5b": {
   "params": 477510,
   "eager": {
-   "ms_cuda_event": 1.4562325439453125,
-   "ms_wall": 1.4573843982070684,
-   "ms_p50_sync": 3.0523426830768585,
-   "ms_p99_sync": 3.2566338777542114
+   "ms_cuda_event": 2.782249755859375,
+   "ms_wall": 2.7845239508897066,
+   "ms_event_p10": 0.6969599723815918,
+   "ms_event_p50": 0.7386879920959473,
+   "ms_event_p90": 7.450240135192871,
+   "ms_event_p99": 7.525760173797607,
+   "ms_p50_sync": 7.452040910720825,
+   "ms_p99_sync": 7.548913359642029
   },
   "cuda_graph": {
-   "ms_cuda_event": 0.9174501342773438,
-   "ms_wall": 0.918595252558589,
-   "ms_p50_sync": 2.8014667332172394,
-   "ms_p99_sync": 2.8377510607242584
+   "ms_cuda_event": 1.8609134521484374,
+   "ms_wall": 1.8642670903354883,
+   "ms_event_p10": 0.4588479995727539,
+   "ms_event_p50": 0.46134400367736816,
+   "ms_event_p90": 7.203360080718994,
+   "ms_event_p99": 7.307744026184082,
+   "ms_p50_sync": 7.19863548874855,
+   "ms_p99_sync": 7.2980597615242
   },
   "graph_vs_eager_max_abs_diff_rad": 0.0,
   "compiled": {
-   "ms_cuda_event": 0.6873770141601563,
-   "ms_wall": 0.6885253433138132,
-   "ms_p50_sync": 2.6713721454143524,
-   "ms_p99_sync": 2.7143582701683044
+   "ms_cuda_event": 1.34375048828125,
+   "ms_wall": 1.3471234925091267,
+   "ms_event_p10": 0.34624001383781433,
+   "ms_event_p50": 0.3487040102481842,
+   "ms_event_p90": 7.0708160400390625,
+   "ms_event_p99": 7.184607982635498,
+   "ms_p50_sync": 7.076900452375412,
+   "ms_p99_sync": 7.170040160417557
   }
  },
  "M6": {
   "params": 477510,
   "eager": {
-   "ms_cuda_event": 1.1409180908203125,
-   "ms_wall": 1.1420377530157566,
-   "ms_p50_sync": 2.894379198551178,
-   "ms_p99_sync": 3.040030598640442
+   "ms_cuda_event": 2.164440185546875,
+   "ms_wall": 2.1677441764622927,
+   "ms_event_p10": 0.5468159914016724,
+   "ms_event_p50": 0.5570560097694397,
+   "ms_event_p90": 7.28985595703125,
+   "ms_event_p99": 7.370751857757568,
+   "ms_p50_sync": 7.283572107553482,
+   "ms_p99_sync": 7.3962099850177765
   },
   "cuda_graph": {
-   "ms_cuda_event": 0.7370693359375,
-   "ms_wall": 0.7371459919959307,
-   "ms_p50_sync": 2.6929713785648346,
-   "ms_p99_sync": 2.731144428253174
+   "ms_cuda_event": 1.44507958984375,
+   "ms_wall": 1.4483950901776552,
+   "ms_event_p10": 0.3686400055885315,
+   "ms_event_p50": 0.37004798650741577,
+   "ms_event_p90": 7.08403205871582,
+   "ms_event_p99": 7.198336124420166,
+   "ms_p50_sync": 7.079869508743286,
+   "ms_p99_sync": 7.193122059106827
   },
   "graph_vs_eager_max_abs_diff_rad": 0.0
- }
+ },
+ "M5c": {
+  "params": 481250,
+  "eager": {
+   "ms_cuda_event": 2.7537001953125,
+   "ms_wall": 2.757045855745673,
+   "ms_event_p10": 0.6928640007972717,
+   "ms_event_p50": 0.7366080284118652,
+   "ms_event_p90": 7.452032089233398,
+   "ms_event_p99": 7.530879974365234,
+   "ms_p50_sync": 7.453784346580505,
+   "ms_p99_sync": 7.557980716228485
+  },
+  "cuda_graph": {
+   "ms_cuda_event": 1.803713134765625,
+   "ms_wall": 1.8060471843928099,
+   "ms_event_p10": 0.4546560049057007,
+   "ms_event_p50": 0.4567039906978607,
+   "ms_event_p90": 7.201791763305664,
+   "ms_event_p99": 7.3021440505981445,
+   "ms_p50_sync": 7.196027785539627,
+   "ms_p99_sync": 7.295053452253342
+  },
+  "graph_vs_eager_max_abs_diff_rad": 0.0
+ },
+ "earlier_run_one_other_process_on_gpu": {
+  "M3": {
+   "eager": 1.9828565673828125,
+   "cuda_graph": 0.7411592407226563
+  },
+  "M4": {
+   "eager": 1.46620703125,
+   "cuda_graph": 0.9063740844726562
+  },
+  "M5a": {
+   "eager": 1.2616536865234376,
+   "cuda_graph": 0.798618408203125
+  },
+  "M5b": {
+   "eager": 1.4562325439453125,
+   "cuda_graph": 0.9174501342773438,
+   "compiled": 0.6873770141601563
+  },
+  "M6": {
+   "eager": 1.1409180908203125,
+   "cuda_graph": 0.7370693359375
+  }
+ },
+ "note": "The benchmark GPU was shared with other jobs. ms_event_p50 = step time while this process holds the GPU; ms_cuda_event (mean) additionally contains the waits for the other jobs' time slices (bimodal distribution, see ms_event_p90)."
 }

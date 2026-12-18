@@ -26,6 +26,8 @@ class GraphedController(Controller):
         self.inp = {"gx": z(n_sub, n_sub), "gy": z(n_sub, n_sub), "isub": torch.ones(1, n_sub, n_sub, device=dev),
                     "Cn": z(n_det, n_det), "c_app": z(na, na), "c_last": z(na, na)}
         self.st = model.init_state(1, z(na, na))
+        self.st0 = {k: v.detach().clone() for k, v in self.st.items()}     # initial state (non-zero only for M5c)
+        self.st = {k: v.detach().clone() for k, v in self.st.items()}
         with torch.no_grad():
             for _ in range(warmup):                                  # let cuDNN pick its algorithms
                 model.act(self.inp, self.inp["c_app"], self.inp["c_last"], self.st)
@@ -40,8 +42,8 @@ class GraphedController(Controller):
 
     def reset(self, B, device, c0=None):
         assert B == 1, "the deployment graph is captured for Batch = 1"
-        for v in self.st.values():
-            v.zero_()
+        for k, v in self.st.items():
+            v.copy_(self.st0[k])
         if c0 is not None:
             self.st["c_app_prev"].copy_(c0)
 
@@ -81,7 +83,8 @@ def equivalence(model: Controller2D, n_sub: int, n_det: int, n: int = 30, seed: 
 
 @torch.no_grad()
 def time_step(step_fn, n: int = 3000, warm: int = 300):
-    """Mean per-call latency [ms] with torch.cuda.Event (GPU timeline) and wall clock; also p99 of wall clock."""
+    """Per-call latency [ms]: mean with torch.cuda.Event (GPU timeline) and wall clock, per-step Event percentiles,
+    and the wall-clock distribution when every call is synchronised."""
     for _ in range(warm):
         step_fn()
     torch.cuda.synchronize()
@@ -94,6 +97,17 @@ def time_step(step_fn, n: int = 3000, warm: int = 300):
     torch.cuda.synchronize()
     wall = (time.perf_counter() - t0) / n * 1e3
     ev = e0.elapsed_time(e1) / n
+    # per-step distribution on the GPU timeline (one event per step, no synchronisation in between).  On a GPU that is
+    # shared with other jobs the steps that are interrupted by another job's time slice form a slow tail; the median
+    # is the step time while this process holds the GPU, the mean above includes the waiting.
+    m = min(n, 2000)
+    evs = [torch.cuda.Event(enable_timing=True) for _ in range(m + 1)]
+    evs[0].record()
+    for i in range(m):
+        step_fn()
+        evs[i + 1].record()
+    torch.cuda.synchronize()
+    d = sorted(evs[i].elapsed_time(evs[i + 1]) for i in range(m))
     per = []                                             # per-frame distribution (synchronised every call)
     for _ in range(min(n, 1000)):
         a = time.perf_counter()
@@ -101,4 +115,5 @@ def time_step(step_fn, n: int = 3000, warm: int = 300):
         torch.cuda.synchronize()
         per.append((time.perf_counter() - a) * 1e3)
     per.sort()
-    return {"ms_cuda_event": ev, "ms_wall": wall, "ms_p50_sync": per[len(per) // 2], "ms_p99_sync": per[int(len(per) * 0.99)]}
+    return {"ms_cuda_event": ev, "ms_wall": wall, "ms_event_p10": d[m // 10], "ms_event_p50": d[m // 2], "ms_event_p90": d[int(m * 0.9)],
+            "ms_event_p99": d[int(m * 0.99)], "ms_p50_sync": per[len(per) // 2], "ms_p99_sync": per[int(len(per) * 0.99)]}

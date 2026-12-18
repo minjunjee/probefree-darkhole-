@@ -64,7 +64,7 @@ def _fix_log_axis(axis, lim):
 def save(fig, name):
     os.makedirs(FIG, exist_ok=True)
     for ax in fig.axes:                      # mathtext minus sign needs the DejaVu math font
-        if ax.get_xscale() == "log" and not ax.get_xticklabels()[0].get_text().isdigit():
+        if ax.get_xscale() == "log" and not getattr(ax, "_keep_xfmt", False) and not ax.get_xticklabels()[0].get_text().isdigit():
             _fix_log_axis(ax.xaxis, ax.get_xlim())
         if ax.get_yscale() == "log":
             _fix_log_axis(ax.yaxis, ax.get_ylim())
@@ -298,7 +298,7 @@ def fig3(name="main_seeds012", planet_contrast=3e-5):
     cb = fig.colorbar(im, ax=axs, shrink=0.8, pad=0.015)
     cb.set_label("log10 대비 (테스트 에피소드 1개, 200 ms 노출)")
     fig.suptitle(f"Fig 3. 코로나그래프 초점면 영상 (동일 컬러바) — 노란 원 안: 대비 {planet_contrast:.0e} 행성을 +6 $\\lambda$/D에 주입, 점선: 다크홀 경계\n"
-                 "제목의 $C_R$, SNR은 테스트 50 에피소드 평균", x=0.02, ha="left", fontsize=10.5)
+                 "제목의 $C_R$과 SNR(이 행성의 검출 신호 대 잡음비)은 테스트 50 에피소드 평균, AI 모델은 학습 시드 평균", x=0.02, ha="left", fontsize=10.5)
     save(fig, "fig3_focal_images.png")
 
 
@@ -315,7 +315,8 @@ def fig4(name="main_seeds012"):
         a = agg[m]
         ax.errorbar(a["phase_rms_rad"] * lam_nm / (2 * np.pi), a["C_right"], yerr=a.get("C_right_seedstd", 0), fmt=MRK[m], color=COL[m],
                     ms=9, mec="white", mew=0.9, capsize=2)
-        ax.annotate(LAB[m], (a["phase_rms_rad"] * lam_nm / (2 * np.pi), a["C_right"]), textcoords="offset points", xytext=(7, 5), fontsize=8)
+        dxy, ha = {"M5b": ((-9, 5), "right"), "M5a": ((10, -3), "left")}.get(m, ((7, 5), "left"))     # keep the two close points' labels apart
+        ax.annotate(LAB[m], (a["phase_rms_rad"] * lam_nm / (2 * np.pi), a["C_right"]), textcoords="offset points", xytext=dxy, ha=ha, fontsize=8)
     ax.set_yscale("log")
     ax.grid(True)
     ax.set_xlabel("동공 위상 RMS [nm]  (작을수록 '평평한' 파면)")
@@ -361,8 +362,9 @@ def fig4(name="main_seeds012"):
         ax.set_xticks(xx)
         ax.set_xticklabels(groups, fontsize=8)
         ax.set_yscale("log")
+        ax.set_ylim(top=2.1e-5)
         ax.grid(axis="y")
-        ax.legend(fontsize=8)
+        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, frameon=False)
     ax.set_ylabel("$C_{right}$")
     ax.set_title("(c) 비공통경로수차(NCPA): 동공 밝기(M5a) vs 초점면(M5b)", loc="left")
     ax = axs[1, 1]
@@ -395,7 +397,7 @@ def fig4(name="main_seeds012"):
 def fig5():
     sw = J("sweeps.json")
     panels = [("altitude_km", "제트기류 고도 $h_2$ [km]", "(a) 고도 스위프", False), ("bandwidth", "대역폭 Δλ/λ", "(b) 대역폭(색수차) 스위프", False),
-              ("n_phot", "프레임당 광자 수", "(c) 별 밝기(광자) 스위프", True), ("boiling_alpha", "지표층 boiling 결맞음 시간 [s]", "(d) boiling 스위프", True),
+              ("n_phot", "프레임당 광자 수", "(c) 별 밝기(광자) 스위프", True), ("boiling_alpha", "지표층 boiling 결맞음 시간 [s]  (0.1 s = 원 설계값, 1 s = 메인)", "(d) boiling 스위프", True),
               ("jet_speed", "제트기류 풍속 [m/s]", "(e) 풍속 스위프", False), ("wind_flip_deg", "관측 중 풍향 급변 [°]", "(f) 풍향 급변 OOD", False)]
     fig, axs = plt.subplots(2, 3, figsize=(14.5, 8.2))
     for ax, (key, xl, title, logx) in zip(axs.flat, panels):
@@ -416,60 +418,99 @@ def fig5():
         ax.set_yscale("log")
         if logx:
             ax.set_xscale("log")
+        if key == "bandwidth":
+            ax.set_xticks(xs)
+            ax.set_xticklabels([f"{100 * x:g} %" for x in xs])
+        if key in ("altitude_km", "jet_speed", "wind_flip_deg"):
+            ax.set_xticks(xs)
+            ax.set_xticklabels([f"{x:g}" for x in xs])
+        if key == "boiling_alpha":
+            ax.set_xticks(xs)
+            ax.set_xticklabels(["0.1", "0.33", "1", "3.3", "frozen"][: len(xs)])
+            ax.xaxis.set_minor_formatter(plt.NullFormatter())
+            ax._keep_xfmt = True
         ax.grid(True)
-        ax.set_xlabel(xl + ("  (오른쪽 끝 = 순수 frozen flow)" if key == "boiling_alpha" else ""))
+        ax.set_xlabel(xl)
         ax.set_ylabel("$C_{right}$")
         ax.set_title(title, loc="left")
-    axs[0, 0].legend(fontsize=7.5, loc="best")
+    h, l = axs[0, 0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper left", bbox_to_anchor=(0.02, 0.945), ncol=7, frameon=False, fontsize=9, handlelength=2.2, columnspacing=1.4)
     fig.suptitle("Fig 5. 과학적 스위프: 고도 · 대역폭 · 광자 수 · boiling · 풍속 · 풍향 급변 (AI 모델은 3-시드 평균 ± 표준편차)",
                  x=0.02, ha="left", fontsize=12)
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
     save(fig, "fig5_sweeps.png")
 
 
 # ------------------------------------------------------------------ Fig 6 (movie)
-def fig6(seed=0):
+def fig6(seed=0, planet_contrast=3e-5, n=200):
+    """200 ms of closed loop at 1 kHz: accumulating exposure (planet injected) + instantaneous right-side contrast."""
     import imageio.v2 as imageio
     import torch
     from .baselines import Integrator, PhaseOracle
     from .common import MAIN, SEED_TEST, WARM, run_handover, setup, tune_m1
-    from .evaluate import load_model
+    from .evaluate import PLANET, load_model
     from .loop import generate_episode, rollout
     from .model import NeuralController
     o, R, Pm = setup(MAIN)
     g, l = tune_m1(MAIN, o, R)
-    ep = generate_episode(MAIN, o, 1, WARM + 200, seed=SEED_TEST + 5)
-    runs = {"M1": rollout(o, ep, Integrator(R, g, l), t0=0, keep_frames=True)}
-    runs["M1"]["frames"] = runs["M1"]["frames"][WARM:]
-    for k in ("C_right", "C_left"):
-        runs["M1"][k] = runs["M1"][k][:, WARM:]
-    runs["M2"] = run_handover(o, ep, R, PhaseOracle(Pm, "now"), keep_frames=True)
+    ep = generate_episode(MAIN, o, 1, WARM + n, seed=SEED_TEST + 5)
+    runs = {"M1": rollout(o, ep, Integrator(R, g, l), t0=WARM, buf=rollout(o, ep, Integrator(R, g, l), t0=0, T=WARM)["buf"],
+                          keep_frames=True, planet=PLANET, reset=True)}
+    runs["M2"] = run_handover(o, ep, R, PhaseOracle(Pm, "now"), burn=0, keep_frames=True, planet=PLANET)
     for v in ("M3", "M5b"):
         m = load_model(o, R, v, seed)
         if m is not None:
-            runs[v] = run_handover(o, ep, R, NeuralController(m), keep_frames=True)
+            runs[v] = run_handover(o, ep, R, NeuralController(m), burn=0, keep_frames=True, planet=PLANET)
     names = list(runs)
+    cum = {k: torch.cumsum(runs[k]["frames"] + planet_contrast * runs[k]["planet_frames"], 0)
+           / torch.arange(1, n + 1).reshape(-1, 1, 1) for k in names}
+    cr = {k: runs[k]["C_right"][0].cpu().numpy() for k in names}
+    k_s = np.ones(5)                                                  # 5-ms smoothing only for the plotted curve
+    sm = {k: np.convolve(cr[k], k_s, "same") / np.convolve(np.ones(n), k_s, "same") for k in names}
+
+    fig = plt.figure(figsize=(11.6, 6.0), dpi=100)
+    gs = fig.add_gridspec(2, len(names), height_ratios=[1.55, 1.0], hspace=0.32, wspace=0.08, left=0.07, right=0.94, top=0.86, bottom=0.1)
+    ims, ttl = {}, {}
+    for j, k in enumerate(names):
+        ax = fig.add_subplot(gs[0, j])
+        ims[k] = ax.imshow(np.log10(cum[k][0].numpy() + 1e-10), origin="lower", extent=[-16, 16, -16, 16], cmap=IMG, vmin=-6.2, vmax=-4.0)
+        _dh_outline(ax)
+        ax.add_patch(Circle((6, 0), 1.6, fc="none", ec="#f2a600", lw=1.0))
+        ttl[k] = ax.set_title(LAB[k], fontsize=9, color="#191919")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+    ax = fig.add_subplot(gs[1, :])
+    tt = np.arange(1, n + 1)
+    lines = {}
+    for k in names:
+        lines[k], = ax.plot([], [], color=COL[k], lw=2)
+        ax.text(n + 3, sm[k][-1], k, color="#191919", fontsize=9, va="center")
+        ax.plot(n + 1.2, sm[k][-1], marker=MRK[k], color=COL[k], ms=6, mec="white", mew=0.6, clip_on=False)
+    ax.set_yscale("log")
+    ax.set_xlim(0, n)
+    ax.set_ylim(1.5e-6, 1.5e-4)
+    ax.grid(True)
+    ax.set_xlabel("시간 [ms]")
+    ax.set_ylabel("우측 대비 $C_{right}$")
+    _fix_log_axis(ax.yaxis, ax.get_ylim())
+    sup = fig.suptitle("", x=0.07, ha="left", fontsize=11)
     frames = []
-    for t in range(200):
-        fig, axs = plt.subplots(1, len(names), figsize=(3.3 * len(names), 3.9))
-        for ax, n in zip(axs, names):
-            ax.imshow(np.log10(runs[n]["frames"][t].numpy() + 1e-10), origin="lower", extent=[-16, 16, -16, 16], cmap=IMG, vmin=-7, vmax=-3.5)
-            _dh_outline(ax)
-            ax.add_patch(Circle((6, 0), 1.0, fc="none", ec="#f2a600", lw=1.0))
-            ax.set_title(f"{LAB[n]}\n$C_R$={runs[n]['C_right'][0, t].item():.1e}  $C_L$={runs[n]['C_left'][0, t].item():.1e}", fontsize=8)
-            ax.set_xticks([])
-            ax.set_yticks([])
-            for s in ax.spines.values():
-                s.set_visible(False)
-        fig.suptitle(f"폐루프 실시간 비교  t = {t+1:3d} ms  (1 kHz, 지연 2 ms)", fontsize=10)
+    for t in range(n):
+        for k in names:
+            ims[k].set_data(np.log10(cum[k][t].numpy() + 1e-10))
+            lines[k].set_data(tt[: t + 1], sm[k][: t + 1])
+        sup.set_text(f"Fig 6. 폐루프 200 ms (1 kHz, 지연 2 ms) — 누적 노출 영상, 노란 원: 대비 {planet_contrast:.0e} 행성     t = {t + 1:3d} ms")
         fig.canvas.draw()
         frames.append(np.asarray(fig.canvas.buffer_rgba())[..., :3].copy())
-        plt.close(fig)
+    plt.close(fig)
     os.makedirs(FIG, exist_ok=True)
     h, w = frames[0].shape[:2]
     frames = [f[: h // 2 * 2, : w // 2 * 2] for f in frames]
     imageio.mimsave(os.path.join(FIG, "fig6_closed_loop.mp4"), frames, fps=20, macro_block_size=2)
-    imageio.mimsave(os.path.join(FIG, "fig6_closed_loop.gif"), frames[::2], duration=0.1, loop=0)
+    imageio.mimsave(os.path.join(FIG, "fig6_closed_loop.gif"), [f[::2, ::2] for f in frames[::4]] + [frames[-1][::2, ::2]] * 10, duration=0.16, loop=0)
+    imageio.imwrite(os.path.join(FIG, "fig6_last_frame.png"), frames[-1])
     print("saved fig6 movie")
 
 

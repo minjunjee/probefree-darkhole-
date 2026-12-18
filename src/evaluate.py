@@ -17,7 +17,7 @@ import torch
 from .baselines import Integrator, NoAO, PhaseOracle
 from .common import MAIN, ROOT, SEED_TEST, SPEC_ALPHA, WARM, run_handover, setup, tune_m1
 from .loop import generate_episode, rollout, summarize
-from .model import Controller2D, NeuralController, VARIANTS
+from .model import Controller2D, NeuralController, TwoStage, VARIANTS
 
 AI = ["M3", "M4", "M5a", "M5b", "M6"]
 BURN = 20
@@ -40,6 +40,8 @@ def load_model(o, R, variant, seed, tag=""):
             return None
         m = Controller2D(o, variant, R=R).to(o.device)
         m.load_state_dict(torch.load(path, map_location=o.device)["model"])
+        if variant == "M5c":                     # second stage behind the frozen M3 of the same seed
+            m = TwoStage(load_model(o, R, "M3", seed), m)
         _MODELS[key] = m.eval()
     return _MODELS[key]
 
@@ -140,7 +142,7 @@ def aggregate(table, seeds):
     return out
 
 
-def md_table(agg, lat=None, order=("M0", "M1", "M2", "ideal_pred", "M3", "M4", "M5a", "M5b", "M6")):
+def md_table(agg, lat=None, order=("M0", "M1", "M2", "ideal_pred", "M3", "M4", "M5a", "M5b", "M6", "M5c")):
     lam_nm = MAIN.lam0 * 1e9
     rows = ["| ID | Phase RMS (rad / nm) | Strehl | C_right | C_left | SNR(1e-4) | SNR(3e-5) | SNR(1e-5) | Inference (ms) |",
             "|:--|--:|--:|--:|--:|--:|--:|--:|--:|"]
@@ -160,6 +162,8 @@ def latency(o, R, variant="M5b", seed=0, n=2000, compiled=False):
     """Batch-1 latency of one full control step (torch.cuda.Event), eager and as a static CUDA graph (both FP32)."""
     from .deploy import GraphedController, equivalence, time_step
     m = load_model(o, R, variant, seed) or Controller2D(o, variant, R=R).to(o.device).eval()
+    if isinstance(m, TwoStage):                          # M5c: time the second stage alone (the first stage is M3)
+        m = m.s2
     ns, nd, na, dev = o.cfg.n_sub, o.cfg.n_det, o.cfg.n_act, o.device
     obs = {"gx": torch.randn(1, ns, ns, device=dev) * 0.1, "gy": torch.randn(1, ns, ns, device=dev) * 0.1,
            "isub": torch.ones(1, ns, ns, device=dev), "Cn": torch.rand(1, nd, nd, device=dev) * 1e-5}
@@ -213,12 +217,14 @@ def main():
         try:        # the benchmark GPU may be shared with other jobs; record it so the numbers can be read correctly
             q = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits", "-i",
                                 os.environ.get("CUDA_VISIBLE_DEVICES", "0")], capture_output=True, text=True).stdout.strip()
+            nproc = len(subprocess.run(["nvidia-smi", "--query-compute-apps=pid", "--format=csv,noheader", "-i",
+                                        os.environ.get("CUDA_VISIBLE_DEVICES", "0")], capture_output=True, text=True).stdout.split()) - 1
         except Exception:
-            q = "unknown"
+            q, nproc = "unknown", "unknown"
         res = {"gpu": torch.cuda.get_device_name(0), "dtype": "float32 / complex64", "batch": 1,
-               "timer": "torch.cuda.Event, mean over 2000 consecutive control steps",
-               "gpu_utilisation_by_other_jobs_before_benchmark_percent": q}
-        for v in AI:
+               "timer": "torch.cuda.Event: ms_cuda_event = mean over 2000 consecutive control steps, ms_event_pXX = per-step percentiles",
+               "gpu_utilisation_by_other_jobs_before_benchmark_percent": q, "other_processes_on_gpu": nproc}
+        for v in AI + (["M5c"] if os.path.exists(os.path.join(ROOT, "ckpt", "M5c_s0.pt")) else []):
             res[v] = latency(o, R, v, compiled=(v == "M5b"))
             print(v, json.dumps(res[v]), flush=True)
         json.dump(res, open(os.path.join(ROOT, "results", args.out or "latency.json"), "w"), indent=1)
@@ -227,7 +233,7 @@ def main():
     if args.mode == "main":
         T = WARM + BURN + 200
         ep = generate_episode(cfg, o, args.episodes, T, seed=SEED_TEST)
-        cs = controllers(o, R, Pm, gain, leak, args.seeds)
+        cs = controllers(o, R, Pm, gain, leak, args.seeds, ai=AI + ["M5c"])     # M5c (bonus) only if it was trained
         ep_p = generate_episode(cfg, o, args.episodes, T, seed=SEED_TEST, predict=True)
         tab = evaluate_set(o, R, Pm, gain, leak, ep_p, cs)
         imgs = {k: v.pop("_img") for k, v in tab.items()}
@@ -235,7 +241,8 @@ def main():
         lat = None
         lp = os.path.join(ROOT, "results", "latency.json")
         if os.path.exists(lp):
-            lat = {k: v["cuda_graph"]["ms_cuda_event"] for k, v in json.load(open(lp)).items() if isinstance(v, dict)}
+            lat = {k: v["cuda_graph"].get("ms_event_p50", v["cuda_graph"]["ms_cuda_event"]) for k, v in json.load(open(lp)).items()
+                   if isinstance(v, dict) and "cuda_graph" in v}
         md = md_table(agg, lat)
         print(md)
         name = args.out or f"main_seeds{''.join(map(str, args.seeds))}"
@@ -251,19 +258,27 @@ def main():
     only = set(filter(None, args.only.split(",")))
     out = json.load(open(path)) if (only and os.path.exists(path)) else {}
 
+    # per-controller results are cached in sweeps_runs.json, so the sweeps can be extended seed by seed
+    runs_path = os.path.join(ROOT, "results", (args.out or "sweeps.json").replace(".json", "_runs.json"))
+    runs = json.load(open(runs_path)) if os.path.exists(runs_path) else {}
+
     def run(tag, key, cfg_i=None, cs_tag="", ai=AI, **epkw):
         if only and tag not in only:
             return
         c = cfg if cfg_i is None else cfg_i
         oo, RR, PP = (o, R, Pm) if cfg_i is None else setup(c, dev)
         cs = controllers(oo, RR, PP, gain, leak, args.seeds, tag=cs_tag, ai=ai)
-        bb = "lam_ratios" in epkw and len(epkw["lam_ratios"]) > 1
-        ep = generate_episode(c, oo, B if not bb else max(2, B // 2), T, seed=SEED_TEST + 1, predict=True, **epkw)
-        tab = evaluate_set(oo, RR, PP, gain, leak, ep, cs, planet=not bb, broadband=bb)
-        for v in tab.values():
-            v.pop("_img")
-        out.setdefault(tag, {})[key] = aggregate(tab, args.seeds)
-        a = out[tag][key]
+        have = runs.setdefault(tag, {}).setdefault(key, {})
+        todo = {n: mk for n, mk in cs.items() if n not in have}
+        if todo:
+            bb = "lam_ratios" in epkw and len(epkw["lam_ratios"]) > 1
+            nb = max(2, B // 2) if tag == "bandwidth" else B          # same (smaller) episode set for every bandwidth
+            ep = generate_episode(c, oo, nb, T, seed=SEED_TEST + 1, predict=True, **epkw)
+            tab = evaluate_set(oo, RR, PP, gain, leak, ep, todo, planet=not bb, broadband=bb)
+            for n, v in tab.items():
+                have[n] = {k: x for k, x in v.items() if isinstance(x, float)}
+            json.dump(runs, open(runs_path, "w"), indent=1)
+        a = out.setdefault(tag, {})[key] = aggregate({n: have[n] for n in cs if n in have}, args.seeds)
         print(tag, key, {n: f"{a[n]['C_right']:.2e}" for n in a}, flush=True)
         json.dump(out, open(path, "w"), indent=1)
 

@@ -15,7 +15,7 @@ import torch
 from .baselines import Integrator
 from .common import HANDOVER, MAIN, ROOT, SEED_VAL, WARM, run_handover, setup
 from .loop import generate_episode, measure, rollout, summarize
-from .model import Controller2D, NeuralController, VARIANTS
+from .model import Controller2D, NeuralController, TwoStage, VARIANTS
 from .optics import Atmosphere
 
 
@@ -81,9 +81,8 @@ def chunk_loss(o, model, ep, t0, T, buf, st, gen, kind, burn, lam_reg=1e-3, lam_
 
 
 def detach_state(buf, st):
-    buf = [b.detach() for b in buf]
-    st = {k: (v.detach() if torch.is_tensor(v) else v) for k, v in st.items()}
-    return buf, st
+    det = lambda v: v.detach() if torch.is_tensor(v) else ({k: det(x) for k, x in v.items()} if isinstance(v, dict) else v)
+    return [b.detach() for b in buf], det(st)
 
 
 @torch.no_grad()
@@ -114,16 +113,21 @@ def main():
     cfg = MAIN
     o, R, Pm = setup(cfg, dev)
     gain, leak = HANDOVER
-    model = Controller2D(o, args.variant, R=R).to(dev)
+    net = model = Controller2D(o, args.variant, R=R).to(dev)
     if args.init:
-        model.load_state_dict(torch.load(args.init, map_location=dev)["model"])
+        net.load_state_dict(torch.load(args.init, map_location=dev)["model"])
+    two = args.variant == "M5c"
+    if two:                     # bonus: focal-plane-only second stage behind a frozen first stage (M3 of the same seed)
+        s1 = Controller2D(o, "M3", R=R).to(dev)
+        s1.load_state_dict(torch.load(os.path.join(ROOT, "ckpt", f"M3_s{args.seed}.pt"), map_location=dev)["model"])
+        model = TwoStage(s1, net)
     name = f"{args.variant}{args.tag}_s{args.seed}"
     os.makedirs(os.path.join(ROOT, "ckpt"), exist_ok=True)
     os.makedirs(os.path.join(ROOT, "logs"), exist_ok=True)
     logf = open(os.path.join(ROOT, "logs", f"train_{name}.jsonl"), "w")
-    print(f"[{name}] params={model.n_params()/1e6:.3f}M  M1 gain={gain} leak={leak}", flush=True)
+    print(f"[{name}] params={net.n_params()/1e6:.3f}M  M1 gain={gain} leak={leak}", flush=True)
 
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps, eta_min=args.lr * 0.02)
     kind = VARIANTS[args.variant]["loss"]
     gen = torch.Generator(device=dev).manual_seed(1000 + args.seed)
@@ -143,13 +147,15 @@ def main():
                                   h2=h2, n_phot=nph, ncpa_nm=ncpa)
             wres = rollout(o, ep, Integrator(R, gain, leak), t0=0, T=WARM, seed=ib)
         buf = wres["buf"]
+        if two:
+            buf = [TwoStage._two(b) for b in buf]
         st = model.init_state(B, buf[-1])
         for k in range(args.chunks):
             loss, buf, st, aux = chunk_loss(o, model, ep, WARM + k * T, T, buf, st, gen, kind, burn=8 if k == 0 else 0,
                                              kappa=args.kappa)
             opt.zero_grad(set_to_none=True)
             loss.backward()
-            gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            gn = torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
             if torch.isfinite(loss) and torch.isfinite(gn):
                 opt.step()
             sched.step()
@@ -161,7 +167,7 @@ def main():
                 rec.update({"val_" + kk: vv for kk, vv in v.items() if not kk.endswith("_std")})
                 if score(v) < best:
                     best = score(v)
-                    torch.save({"model": model.state_dict(), "variant": args.variant, "step": step, "val": v,
+                    torch.save({"model": net.state_dict(), "variant": args.variant, "step": step, "val": v,
                                 "cfg": cfg.__dict__, "gain": gain, "leak": leak, "kappa": args.kappa},
                                os.path.join(ROOT, "ckpt", f"{name}.pt"))
                 print(f"[{name}] step {step} loss {loss.item():.4f} aux {aux:.3f} | val C_right {v['C_right']:.3e} C_left {v['C_left']:.3e} "
