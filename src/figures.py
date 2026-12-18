@@ -1,0 +1,439 @@
+"""KSEF figures (300 DPI PNG + MP4/GIF).   python -m src.figures [1 2 3 4 5 6]"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import sys
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib import font_manager
+from matplotlib.colors import LinearSegmentedColormap, LogNorm, TwoSlopeNorm
+from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RES, FIG = os.path.join(ROOT, "results"), os.path.join(ROOT, "figs")
+_font = os.path.expanduser("~/.local/share/fonts/NanumGothic-Regular.ttf")
+if os.path.exists(_font):
+    font_manager.fontManager.addfont(_font)
+    plt.rcParams["font.family"] = ["NanumGothic", "DejaVu Sans"]
+plt.rcParams["mathtext.fontset"] = "dejavusans"
+plt.rcParams.update({"axes.unicode_minus": False, "font.size": 9, "axes.edgecolor": "#c2c2c2", "axes.labelcolor": "#666666",
+                     "xtick.color": "#666666", "ytick.color": "#666666", "text.color": "#191919", "axes.titlesize": 10,
+                     "axes.spines.top": False, "axes.spines.right": False, "grid.color": "#e7e7e7", "grid.linewidth": 0.6,
+                     "legend.frameon": False, "savefig.dpi": 300, "figure.dpi": 110})
+# fixed entity -> colour (validated categorical order), marker = secondary encoding
+COL = {"M5b": "#257de0", "M2": "#f47230", "M5a": "#00b894", "M6": "#f2a600", "M4": "#ee7fac", "M3": "#008a17",
+       "M1": "#6a4ce2", "M0": "#666666", "ideal_pred": "#9c9c9c"}
+MRK = {"M5b": "o", "M2": "s", "M5a": "^", "M6": "D", "M4": "v", "M3": "P", "M1": "X", "M0": "o", "ideal_pred": "x"}
+LAB = {"M0": "M0 보정 없음", "M1": "M1 적분 제어기", "M2": "M2 위상 오라클(지연 0)", "M3": "M3 AI-위상", "M4": "M4 AI-전방향 DH",
+       "M5a": "M5a AI-반평면(동공 밝기)", "M5b": "M5b AI-반평면(초점면·제안)", "M6": "M6 AI-반평면(기울기만)",
+       "ideal_pred": "이상적 위상 예측기(인과)"}
+ORDER = ["M1", "M2", "M3", "M4", "M5a", "M5b", "M6"]
+SEQ = LinearSegmentedColormap.from_list("seq", ["#eef5fe", "#cce3fd", "#84b9f3", "#338ced", "#1757ac", "#0e3d7e"])
+IMG = LinearSegmentedColormap.from_list("img", ["#0b0b0b", "#0e3d7e", "#1757ac", "#338ced", "#84b9f3", "#eef5fe"])
+DIV = LinearSegmentedColormap.from_list("div", ["#1757ac", "#84b9f3", "#efefef", "#f9a878", "#d9541a"])
+
+
+def J(name):
+    return json.load(open(os.path.join(RES, name)))
+
+
+def _logfmt(v, _):
+    e = np.log10(v) if v > 0 else 0
+    return f"$10^{{{int(round(e))}}}$" if abs(e - round(e)) < 1e-6 else ""
+
+
+def save(fig, name):
+    os.makedirs(FIG, exist_ok=True)
+    for ax in fig.axes:                      # mathtext minus sign needs the DejaVu math font
+        if ax.get_xscale() == "log" and not ax.get_xticklabels()[0].get_text().isdigit():
+            ax.xaxis.set_major_formatter(plt.FuncFormatter(_logfmt))
+        if ax.get_yscale() == "log":
+            ax.yaxis.set_major_formatter(plt.FuncFormatter(_logfmt))
+    fig.savefig(os.path.join(FIG, name), bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    print("saved", name)
+
+
+# ------------------------------------------------------------------ Fig 1
+def fig1():
+    d = J("exp0.json")
+    b = d["budget"]
+    fig, axs = plt.subplots(2, 2, figsize=(11.5, 8.2))
+    # (a) error-budget terms, spec alpha
+    ax = axs[0, 0]
+    terms = [("1_servo_lag_integrator(scint off)", "서보 지연(적분 제어, τ=2)"), ("2b_ideal_predictor(scint off)", "이상적 예측 후 잔차(boiling)"),
+             ("aliasing(SF off)", "WFS 앨리어싱(공간필터 없음)"), ("PH", "광자 잡음(WFS, 1e6/frame)"),
+             ("3_scintillation_only(phase=0)", "프레넬 섬광(위상 오차=0)"), ("fitting_foldback(phase oracle, scint off)", "DM 피팅·2차 접힘"),
+             ("CH", "색수차(Δλ/λ=10%, 반평면 해)")]
+    regs = [("D8_0.85um_spec_alpha", "8 m · 0.85 μm", "#257de0", "o"), ("D8_1.65um_spec_alpha", "8 m · 1.65 μm", "#f47230", "s"),
+            ("D4_0.85um_spec_alpha", "4 m · 0.85 μm", "#00b894", "^"), ("D4_1.65um_spec_alpha", "4 m · 1.65 μm", "#f2a600", "D")]
+    for i, (k, lab) in enumerate(terms):
+        for j, (rk, rl, c, mk) in enumerate(regs):
+            r = b[rk]
+            v = r["4_photon_noise_wfs"]["1e+06"] if k == "PH" else (r["5_chromatic"]["0.10"]["halfplane_oracle"] if k == "CH" else r[k])
+            ax.plot(max(v, 1e-9), len(terms) - 1 - i + (j - 1.5) * 0.17, mk, color=c, ms=7, mec="white", mew=0.8,
+                    label=rl if i == 0 else None)
+    ax.set_yticks(range(len(terms)))
+    ax.set_yticklabels([t[1] for t in terms][::-1])
+    ax.set_xscale("log")
+    ax.set_xlim(5e-10, 2e-3)
+    ax.grid(axis="x")
+    ax.set_xlabel("우측 반평면 대비 바닥 $C_{right}$")
+    ax.set_title("(a) 오차 요인별 대비 바닥 (원 설계 boiling 계수 α=0.990/0.999)", loc="left")
+    ax.legend(loc="upper left", fontsize=8, ncol=1, title="망원경 · 파장")
+    # (b) scintillation floor vs altitude and aperture (simulation)
+    ax = axs[0, 1]
+    sm = d["scint_map"]["sim"]
+    hs, Ds = [5, 10, 12, 15], [4, 8, 30]
+    Z = np.array([[np.mean(sm[f"D{D:g}_lam1.65_h{h:g}"][1:10]) for D in Ds] for h in hs])
+    im = ax.imshow(np.log10(Z), cmap=SEQ, aspect="auto", origin="lower", vmin=-8.2, vmax=-4.8)
+    for i in range(len(hs)):
+        for j in range(len(Ds)):
+            ax.text(j, i, f"{Z[i, j]:.1e}", ha="center", va="center", color="white" if np.log10(Z[i, j]) > -6.3 else "#191919", fontsize=9)
+    ax.set_xticks(range(3))
+    ax.set_xticklabels([f"D = {D} m" for D in Ds])
+    ax.set_yticks(range(4))
+    ax.set_yticklabels([f"{h} km" for h in hs])
+    ax.set_ylabel("제트기류 고도 $h_2$")
+    ax.set_title("(b) 섬광 단독 바닥 (3–12 $\\lambda$/D 평균, 파장 무관)  $\\propto h_2^2\\,D^{-7/3}$", loc="left")
+    for s in ax.spines.values():
+        s.set_visible(False)
+    fig.colorbar(im, ax=ax, shrink=0.85, label="log10 대비")
+    # (c) regime map: scintillation / unpredictable-boiling ratio
+    ax = axs[1, 0]
+    Dg = np.logspace(np.log10(2), np.log10(40), 90)
+    tg = np.logspace(-1.3, 1.3, 90)
+    lam, r0_500, fh, h, L0 = 1.65e-6, 0.15, 0.35, 12e3, 25.0
+    r0 = r0_500 * (lam / 0.5e-6) ** 1.2
+    n = np.linspace(3.5, 11.5, 9)
+    ratio = np.zeros((len(tg), len(Dg)))
+    for j, D in enumerate(Dg):
+        f = n / D
+        psd = 0.023 * r0 ** (-5 / 3) * (f ** 2 + 1 / L0 ** 2) ** (-11 / 6)
+        sc = (fh * psd * np.sin(np.pi * lam * h * f ** 2) ** 2 * n).sum()
+        for i, tc in enumerate(tg):
+            a1, a2 = math.exp(-1e-3 / tc), math.exp(-1e-3 / (10 * tc))
+            inn = (((1 - fh) * (1 - a1 ** 4) + fh * (1 - a2 ** 4)) * psd * n).sum()
+            ratio[i, j] = sc / inn
+    pc = ax.pcolormesh(Dg, tg, np.log10(ratio), cmap=DIV, norm=TwoSlopeNorm(0, -3, 3), shading="auto", rasterized=True)
+    ax.contour(Dg, tg, np.log10(ratio), levels=[0], colors="#191919", linewidths=1.4)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xticks([2, 4, 8, 16, 30])
+    ax.set_xticklabels(["2", "4", "8", "16", "30"])
+    ax.minorticks_off()
+    ax.text(2.15, 12.0, "섬광 지배", fontsize=10, color="#191919")
+    ax.text(11.5, 0.062, "예측 불가 잔차 지배", fontsize=10, color="white")
+    ax.text(9.3, 6.2, "경계: 섬광 = 잔차", fontsize=8, color="#191919", rotation=58)
+    for D, tag in [(4.0, "D4_1.65um"), (8.0, "D8_1.65um")]:
+        for a1, key in [(0.990, f"{tag}_spec_alpha"), (0.997, f"{tag}_alpha_0.997_0.9997"), (0.999, f"{tag}_alpha_0.999_0.9999"),
+                        (0.9997, f"{tag}_alpha_0.9997_0.99997")]:
+            r = b[key]
+            win = r["halfplane_causal_bound(ideal pred)"] < r["M2_phase_oracle(scint on)"]
+            ax.plot(D, -1e-3 / math.log(a1), "o", ms=8, mfc="#191919" if win else "white", mec="#191919", mew=1.2)
+    ax.plot([], [], "o", mfc="#191919", mec="#191919", label="시뮬레이션: 인과적 반평면 한계 < M2")
+    ax.plot([], [], "o", mfc="white", mec="#191919", label="시뮬레이션: 인과적 반평면 한계 > M2")
+    ax.axhline(0.1, color="#666666", lw=0.8, ls=":")
+    ax.text(11.5, 0.105, "원 설계값 α₁=0.990 (0.1 s)", fontsize=8, color="white", va="bottom")
+    ax.axhline(1.0, color="#666666", lw=0.8, ls=":")
+    ax.text(11.5, 1.05, "본 연구 메인 α₁=0.999 (1 s)", fontsize=8, color="white", va="bottom")
+    ax.set_xlabel("망원경 구경 D [m]")
+    ax.set_ylabel("지표층 boiling 결맞음 시간 τc [s]  (제트기류층 = 10 τc)")
+    ax.set_title("(c) 섬광이 1순위 병목이 되는 영역 (해석 모델, λ=1.65 μm, 3–12 λ/D)", loc="left")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), fontsize=8, ncol=2)
+    fig.colorbar(pc, ax=ax, shrink=0.85, label="log10(섬광 / 예측 불가 boiling 잔차)")
+    # (d) causal half-plane bound vs boiling coherence time
+    ax = axs[1, 1]
+    for tag, lab, c, mk in [("D4_1.65um", "4 m · 1.65 μm", "#f2a600", "D"), ("D8_1.65um", "8 m · 1.65 μm", "#f47230", "s"),
+                            ("D8_0.85um", "8 m · 0.85 μm", "#257de0", "o")]:
+        al = [(0.990, f"{tag}_spec_alpha"), (0.997, f"{tag}_alpha_0.997_0.9997"), (0.999, f"{tag}_alpha_0.999_0.9999"),
+              (0.9997, f"{tag}_alpha_0.9997_0.99997")]
+        x = [-1e-3 / math.log(a) for a, _ in al]
+        y = [b[k]["halfplane_causal_bound(ideal pred)"] for _, k in al]
+        ax.plot(x, y, "-", marker=mk, color=c, lw=2, ms=7, mec="white", mew=0.8, label=f"{lab}: 인과적 반평면 한계")
+        m2 = b[al[0][1]]["M2_phase_oracle(scint on)"]
+        ax.plot([x[0], x[-1] * 1.6], [m2, m2], "--", color=c, lw=1.2)
+        ax.text(x[-1] * 1.65, m2, "M2", color="#191919", fontsize=8, va="center")
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.grid(True)
+    ax.set_xlabel("지표층 boiling 결맞음 시간 τc [s]")
+    ax.set_ylabel("$C_{right}$")
+    ax.set_title("(d) 지연 2프레임에서 도달 가능한 한계 vs 위상 오라클 M2(점선)", loc="left")
+    ax.legend(fontsize=8, loc="upper right")
+    fig.suptitle("Fig 1. 오차 예산: 대기 섬광은 언제 진짜 병목이 되는가", x=0.02, ha="left", fontsize=13)
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    save(fig, "fig1_error_budget.png")
+
+
+# ------------------------------------------------------------------ Fig 2
+def fig2():
+    fig, ax = plt.subplots(figsize=(13, 4.9))
+    fig.subplots_adjust(left=0.005, right=0.995, bottom=0.01, top=0.93)
+    ax.set_xlim(0, 13)
+    ax.set_ylim(0, 4.9)
+    ax.axis("off")
+    GRAY, ORANGE = "#666666", "#f47230"
+
+    def box(x, y, w, h, text, fc="#eef5fe", ec="#338ced", fs=8.5):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.03,rounding_size=0.08", fc=fc, ec=ec, lw=1.2))
+        ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fs, linespacing=1.45)
+
+    def arrow(*pts, color=GRAY):
+        """poly-line arrow through the given points (right-angle routing, no crossings)"""
+        xs, ys = zip(*pts)
+        if len(pts) > 2:
+            ax.plot(xs[:-1], ys[:-1], color=color, lw=1.3, solid_capstyle="round", solid_joinstyle="round")
+        ax.add_patch(FancyArrowPatch(pts[-2], pts[-1], arrowstyle="-|>", mutation_scale=11, color=color, lw=1.3,
+                                     shrinkA=0, shrinkB=0))
+
+    # --- row 1: light path -------------------------------------------------------------
+    y1, h1 = 3.6, 0.9
+    row = [(0.15, 1.2, "별빛\n(평면파)", "#fff6e0", "#f2a600"),
+           (1.70, 2.0, "제트기류층 $h_2$=12 km\n20–35 m/s · frozen flow", "#eef5fe", "#338ced"),
+           (4.05, 1.8, "프레넬 전파\n→ 섬광(진폭 요동)", "#eef5fe", "#338ced"),
+           (6.20, 1.3, "지표층\n5–10 m/s", "#eef5fe", "#338ced"),
+           (7.85, 1.2, "망원경\nD = 4 m", "#eef5fe", "#338ced"),
+           (9.40, 1.5, "변형거울(DM)\n32×32, 1개", "#fde9df", ORANGE),
+           (11.25, 1.6, "Charge-4 Vortex\n+ Lyot 조리개", "#e6f7f3", "#00b894")]
+    for x, w, t, fc, ec in row:
+        box(x, y1, w, h1, t, fc, ec)
+    for (x, w, *_), (x2, *_) in zip(row[:-1], row[1:]):
+        arrow((x + w + 0.03, y1 + h1 / 2), (x2 - 0.03, y1 + h1 / 2))
+
+    # --- row 2: sensors ----------------------------------------------------------------
+    box(9.20, 2.05, 1.8, 0.9, "SH 파면센서 32×32\n(공간 필터) → 위상 기울기")
+    box(11.25, 2.05, 1.6, 0.9, "과학 카메라 1 kHz\n(DM 프로브 0회)", "#e6f7f3", "#00b894")
+    arrow((10.55, y1 - 0.03), (10.55, 2.98))
+    arrow((12.05, y1 - 0.03), (12.05, 2.98))
+
+    # --- AI controller ------------------------------------------------------------------
+    box(4.6, 0.3, 4.0, 2.65, "", "#f4f1fd", "#6a4ce2")
+    ax.text(6.6, 2.68, "경량 시공간 AI 제어기 (0.48 M 파라미터, < 1 ms)", ha="center", fontsize=9, weight="bold")
+    box(4.78, 1.52, 3.64, 0.92, "1) 야코비안 정렬: 초점면(k) ↔ 동공(x)\n2) 혁신 추정: 예측 밝기 − 실제 밝기 → 복소 전기장",
+        "#ffffff", "#6a4ce2", fs=8.2)
+    box(4.78, 0.45, 3.64, 0.92, "3) ConvGRU: 제트기류 풍속 추정 · 2프레임 앞 예측\n4) 반평면 상쇄 명령 (위상 + 진폭→위상 변환)",
+        "#ffffff", "#6a4ce2", fs=8.2)
+    arrow((9.17, 2.5), (8.66, 2.5))
+    arrow((12.05, 2.02), (12.05, 1.0), (8.66, 1.0))
+    ax.text(10.35, 1.07, "초점면 밝기 시계열", fontsize=8, ha="center", va="bottom", color="#191919")
+    arrow((7.6, 2.98), (7.6, 3.29), (9.8, 3.29), (9.8, y1 - 0.03), color=ORANGE)
+    ax.text(8.7, 3.23, "DM 명령 · 지연 2프레임(2 ms)", fontsize=8, ha="center", va="top", color="#191919")
+
+    # --- result ---------------------------------------------------------------------------
+    box(0.2, 0.3, 3.7, 2.65, "", "#f6f6f6", "#c2c2c2")
+    cx, cy = 2.05, 1.55
+    ax.add_patch(Circle((cx, cy), 0.83, fc="#0b0b0b", ec="none"))
+    ax.add_patch(plt.matplotlib.patches.Wedge((cx, cy), 0.8, -68, 68, width=0.56, fc="#051b3a", ec="#84b9f3", lw=1))
+    ax.add_patch(plt.matplotlib.patches.Wedge((cx, cy), 0.8, 112, 248, width=0.56, fc="#338ced", ec="none", alpha=0.9))
+    ax.plot(cx + 0.5, cy, "*", color="#f2a600", ms=9)
+    ax.text(cx, 2.68, "결과: 반평면 다크홀", ha="center", fontsize=9, weight="bold")
+    ax.text(cx - 0.95, cy, "왼쪽\n밝아짐\n(약 4×)", ha="right", va="center", fontsize=7.8, linespacing=1.3)
+    ax.text(cx + 0.95, cy, "오른쪽\n다크홀\n+ 행성 ★", ha="left", va="center", fontsize=7.8, linespacing=1.3)
+    arrow((4.57, 1.55), (3.96, 1.55))
+    fig.suptitle("Fig 2. 전체 파이프라인: 제트기류 → 프레넬 섬광 → 단일 DM → 파면센서 + 프로브 없는 초점면 시계열 → ConvGRU → 반평면 다크홀",
+                 x=0.01, ha="left", fontsize=11)
+    save(fig, "fig2_pipeline.png")
+
+
+# ------------------------------------------------------------------ Fig 3
+def _dh_outline(ax, rin=3, rout=12, xmin=2):
+    th = np.linspace(0, 2 * np.pi, 200)
+    for r in (rin, rout):
+        ax.plot(r * np.cos(th), r * np.sin(th), color="white", lw=0.5, ls=":")
+    ax.plot([xmin, xmin], [-math.sqrt(rout ** 2 - xmin ** 2), math.sqrt(rout ** 2 - xmin ** 2)], color="white", lw=0.5, ls=":")
+
+
+def fig3(name="main_seeds012"):
+    import torch
+    if not os.path.exists(os.path.join(RES, name + "_images.pt")):
+        name = "main_seeds0"
+    imgs = torch.load(os.path.join(RES, name + "_images.pt"))
+    agg = J(name + ".json")["agg"]
+    fig, axs = plt.subplots(2, 4, figsize=(13, 6.9))
+    ext = [-16, 16, -16, 16]
+    for ax, m in zip(axs.flat, ["M0", "M1", "M2", "M3", "M4", "M5a", "M5b", "M6"]):
+        key = m if m in imgs else next(k for k in imgs if k.startswith(m + "/"))
+        im = ax.imshow(np.log10(imgs[key].numpy() + 1e-10), origin="lower", extent=ext, cmap=IMG, vmin=-7.0, vmax=-3.5)
+        _dh_outline(ax)
+        ax.add_patch(Circle((6, 0), 1.0, fc="none", ec="#f2a600", lw=1.2))
+        ax.set_title(f"{LAB[m]}\n$C_R$={agg[m]['C_right']:.1e}   $C_L$={agg[m]['C_left']:.1e}", fontsize=8.5)
+        ax.set_xticks([-12, -6, 0, 6, 12])
+        ax.set_yticks([-12, -6, 0, 6, 12])
+        for s in ax.spines.values():
+            s.set_visible(False)
+    for ax in axs[1]:
+        ax.set_xlabel("λ/D")
+    cb = fig.colorbar(im, ax=axs, shrink=0.8, pad=0.015)
+    cb.set_label("log10 대비 (200 ms 평균, 50 에피소드 평균)")
+    fig.suptitle("Fig 3. 코로나그래프 초점면 영상 (동일 컬러바) — 노란 원: 숨겨진 외계행성 위치 (+6 λ/D), 점선: 다크홀 경계",
+                 x=0.02, ha="left", fontsize=11)
+    save(fig, "fig3_focal_images.png")
+
+
+# ------------------------------------------------------------------ Fig 4
+def fig4(name="main_seeds012"):
+    if not os.path.exists(os.path.join(RES, name + ".json")):
+        name = "main_seeds0"
+    d = J(name + ".json")
+    agg = d["agg"]
+    fig, axs = plt.subplots(2, 2, figsize=(11.5, 8.4))
+    ax = axs[0, 0]
+    lam_nm = d["cfg"]["lam0"] * 1e9
+    for m in ORDER:
+        a = agg[m]
+        ax.errorbar(a["phase_rms_rad"] * lam_nm / (2 * np.pi), a["C_right"], yerr=a.get("C_right_seedstd", 0), fmt=MRK[m], color=COL[m],
+                    ms=9, mec="white", mew=0.9, capsize=2)
+        ax.annotate(LAB[m], (a["phase_rms_rad"] * lam_nm / (2 * np.pi), a["C_right"]), textcoords="offset points", xytext=(7, 5), fontsize=8)
+    ax.set_yscale("log")
+    ax.grid(True)
+    ax.set_xlabel("동공 위상 RMS [nm]  (작을수록 '평평한' 파면)")
+    ax.set_ylabel("우측 반평면 대비 $C_{right}$")
+    ax.set_title("(a) 위상 RMS vs 다크홀 대비: 파면이 더 평평하다고 더 어두운 것은 아니다", loc="left")
+    ax = axs[0, 1]
+    x = np.arange(len(ORDER))
+    ax.bar(x - 0.2, [agg[m]["C_right"] for m in ORDER], 0.38, color="#257de0", label="우측(관측) $C_{right}$")
+    ax.bar(x + 0.2, [agg[m]["C_left"] for m in ORDER], 0.38, color="#f47230", label="좌측(희생) $C_{left}$")
+    ax.set_yscale("log")
+    ax.set_xticks(x)
+    ax.set_xticklabels(ORDER)
+    ax.grid(axis="y")
+    ax.legend()
+    ax.set_ylabel("평균 대비")
+    ax.set_title("(b) 좌/우 반평면 비대칭 (트레이드오프)", loc="left")
+    ax = axs[1, 0]
+    sw_path = os.path.join(RES, "sweeps.json")
+    if os.path.exists(sw_path):
+        sw = J("sweeps.json")
+        groups, vals = [], []
+        for src, tag in (("ncpa_nm", "NCPA 미학습"), ("ncpa_nm_finetuned", "NCPA 학습")):
+            if src in sw:
+                for m in ("M5a", "M5b"):
+                    k = m if src == "ncpa_nm" else m + "_ncpa"
+                    if k in sw[src]["0"]:
+                        groups.append(f"{m}\n{tag}")
+                        vals.append((sw[src]["0"][k]["C_right"], sw[src]["25"][k]["C_right"], m))
+        xx = np.arange(len(groups))
+        ax.bar(xx - 0.2, [v[0] for v in vals], 0.38, color="#84b9f3", label="NCPA 0 nm")
+        ax.bar(xx + 0.2, [v[1] for v in vals], 0.38, color="#0e3d7e", label="NCPA 25 nm RMS")
+        if "ncpa_nm" in sw:
+            for nc, ls in (("0", ":"), ("25", "--")):
+                ax.axhline(sw["ncpa_nm"][nc]["M2"]["C_right"], color="#f47230", lw=1.2, ls=ls)
+                ax.text(len(groups) - 0.45, sw["ncpa_nm"][nc]["M2"]["C_right"] * 1.07, f"M2 (NCPA {nc} nm)", fontsize=7.5, ha="right")
+        ax.set_xticks(xx)
+        ax.set_xticklabels(groups, fontsize=8)
+        ax.set_yscale("log")
+        ax.grid(axis="y")
+        ax.legend(fontsize=8)
+    ax.set_ylabel("$C_{right}$")
+    ax.set_title("(c) 비공통경로수차(NCPA): 동공 밝기(M5a) vs 초점면(M5b)", loc="left")
+    ax = axs[1, 1]
+    r = np.arange(2, 15) + 0.5
+    pr = d["per_run"]
+    for m in ["M1", "M2", "M3", "M4", "M5a", "M5b", "M6"]:
+        runs = [v["radial_right"] for k, v in pr.items() if k.split("/")[0] == m]
+        y = np.mean(np.array(runs), 0)
+        ax.plot(r, y, "-", marker=MRK[m], color=COL[m], lw=2, ms=5, mec="white", mew=0.6)
+        ax.text(r[-1] + 0.25, y[-1], m, fontsize=8, va="center")
+    ax.set_yscale("log")
+    ax.grid(True)
+    ax.set_xlim(2, 16.3)
+    ax.set_xlabel("각분리 [λ/D]")
+    ax.set_ylabel("우측 반평면 대비")
+    ax.set_title("(d) 반경 방향 대비 곡선 (우측 반평면)", loc="left")
+    fig.suptitle("Fig 4. '위상 RMS vs 다크홀 대비' 역설과 반평면 비대칭", x=0.02, ha="left", fontsize=13)
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    save(fig, "fig4_paradox.png")
+
+
+# ------------------------------------------------------------------ Fig 5
+def fig5():
+    sw = J("sweeps.json")
+    panels = [("altitude_km", "제트기류 고도 $h_2$ [km]", "(a) 고도 스위프", False), ("bandwidth", "대역폭 Δλ/λ", "(b) 대역폭(색수차) 스위프", False),
+              ("n_phot", "프레임당 광자 수", "(c) 별 밝기(광자) 스위프", True), ("boiling_alpha", "지표층 boiling 결맞음 시간 [s]", "(d) boiling 스위프", True),
+              ("jet_speed", "제트기류 풍속 [m/s]", "(e) 풍속 스위프", False), ("wind_flip_deg", "관측 중 풍향 급변 [°]", "(f) 풍향 급변 OOD", False)]
+    fig, axs = plt.subplots(2, 3, figsize=(14.5, 8.2))
+    for ax, (key, xl, title, logx) in zip(axs.flat, panels):
+        if key not in sw:
+            continue
+        ks = list(sw[key].keys())
+        if key == "boiling_alpha":
+            xs = [(-1e-3 / math.log(float(k.split("/")[0])) if float(k.split("/")[0]) < 1 else 30.0) for k in ks]
+        else:
+            xs = [float(k) for k in ks]
+        for m in ORDER:
+            if m not in sw[key][ks[0]]:
+                continue
+            y = [sw[key][k][m]["C_right"] for k in ks]
+            e = [sw[key][k][m].get("C_right_seedstd", 0.0) for k in ks]
+            ax.errorbar(xs, y, yerr=e, fmt="-", marker=MRK[m], color=COL[m], lw=2, ms=6, mec="white", mew=0.7, capsize=2,
+                        label=LAB[m])
+        ax.set_yscale("log")
+        if logx:
+            ax.set_xscale("log")
+        ax.grid(True)
+        ax.set_xlabel(xl + ("  (오른쪽 끝 = 순수 frozen flow)" if key == "boiling_alpha" else ""))
+        ax.set_ylabel("$C_{right}$")
+        ax.set_title(title, loc="left")
+    axs[0, 0].legend(fontsize=7.5, loc="best")
+    fig.suptitle("Fig 5. 과학적 스위프: 고도 · 대역폭 · 광자 수 · boiling · 풍속 · 풍향 급변 (AI 모델은 3-시드 평균 ± 표준편차)",
+                 x=0.02, ha="left", fontsize=12)
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    save(fig, "fig5_sweeps.png")
+
+
+# ------------------------------------------------------------------ Fig 6 (movie)
+def fig6(seed=0):
+    import imageio.v2 as imageio
+    import torch
+    from .baselines import Integrator, PhaseOracle
+    from .common import MAIN, SEED_TEST, WARM, run_handover, setup, tune_m1
+    from .evaluate import load_model
+    from .loop import generate_episode, rollout
+    from .model import NeuralController
+    o, R, Pm = setup(MAIN)
+    g, l = tune_m1(MAIN, o, R)
+    ep = generate_episode(MAIN, o, 1, WARM + 200, seed=SEED_TEST + 5)
+    runs = {"M1": rollout(o, ep, Integrator(R, g, l), t0=0, keep_frames=True)}
+    runs["M1"]["frames"] = runs["M1"]["frames"][WARM:]
+    for k in ("C_right", "C_left"):
+        runs["M1"][k] = runs["M1"][k][:, WARM:]
+    runs["M2"] = run_handover(o, ep, R, PhaseOracle(Pm, "now"), keep_frames=True)
+    for v in ("M3", "M5b"):
+        m = load_model(o, R, v, seed)
+        if m is not None:
+            runs[v] = run_handover(o, ep, R, NeuralController(m), keep_frames=True)
+    names = list(runs)
+    frames = []
+    for t in range(200):
+        fig, axs = plt.subplots(1, len(names), figsize=(3.3 * len(names), 3.9))
+        for ax, n in zip(axs, names):
+            ax.imshow(np.log10(runs[n]["frames"][t].numpy() + 1e-10), origin="lower", extent=[-16, 16, -16, 16], cmap=IMG, vmin=-7, vmax=-3.5)
+            _dh_outline(ax)
+            ax.add_patch(Circle((6, 0), 1.0, fc="none", ec="#f2a600", lw=1.0))
+            ax.set_title(f"{LAB[n]}\n$C_R$={runs[n]['C_right'][0, t].item():.1e}  $C_L$={runs[n]['C_left'][0, t].item():.1e}", fontsize=8)
+            ax.set_xticks([])
+            ax.set_yticks([])
+            for s in ax.spines.values():
+                s.set_visible(False)
+        fig.suptitle(f"폐루프 실시간 비교  t = {t+1:3d} ms  (1 kHz, 지연 2 ms)", fontsize=10)
+        fig.canvas.draw()
+        frames.append(np.asarray(fig.canvas.buffer_rgba())[..., :3].copy())
+        plt.close(fig)
+    os.makedirs(FIG, exist_ok=True)
+    h, w = frames[0].shape[:2]
+    frames = [f[: h // 2 * 2, : w // 2 * 2] for f in frames]
+    imageio.mimsave(os.path.join(FIG, "fig6_closed_loop.mp4"), frames, fps=20, macro_block_size=2)
+    imageio.mimsave(os.path.join(FIG, "fig6_closed_loop.gif"), frames[::2], duration=0.1, loop=0)
+    print("saved fig6 movie")
+
+
+if __name__ == "__main__":
+    which = sys.argv[1:] or ["1", "2", "3", "4", "5", "6"]
+    for w in which:
+        {"1": fig1, "2": fig2, "3": fig3, "4": fig4, "5": fig5, "6": fig6}[w]()

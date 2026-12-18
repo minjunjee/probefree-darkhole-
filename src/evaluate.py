@@ -1,0 +1,256 @@
+"""Quantitative evaluation: main table (M0..M6), planet SNR, latency and the scientific sweeps.
+
+    python -m src.evaluate main  --seeds 0 1 2
+    python -m src.evaluate sweeps --seeds 0 1 2
+    python -m src.evaluate latency
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import time
+
+import torch
+
+from .baselines import Integrator, NoAO, PhaseOracle
+from .common import MAIN, ROOT, SEED_TEST, SPEC_ALPHA, WARM, run_handover, setup, tune_m1
+from .loop import generate_episode, rollout, summarize
+from .model import Controller2D, NeuralController, VARIANTS
+
+AI = ["M3", "M4", "M5a", "M5b", "M6"]
+BURN = 20
+PLANET = (6.0, 0.0)
+
+
+def load_model(o, R, variant, seed, tag=""):
+    path = os.path.join(ROOT, "ckpt", f"{variant}{tag}_s{seed}.pt")
+    if not os.path.exists(path):
+        return None
+    m = Controller2D(o, variant, R=R).to(o.device)
+    m.load_state_dict(torch.load(path, map_location=o.device)["model"])
+    return m.eval()
+
+
+def controllers(o, R, Pm, gain, leak, seeds, tag="", extra=True, ai=AI):
+    cs = {"M0": lambda: NoAO(), "M1": lambda: Integrator(R, gain, leak), "M2": lambda: PhaseOracle(Pm, "now")}
+    if extra:
+        cs["ideal_pred"] = lambda: PhaseOracle(Pm, "pred")
+    for v in ai:
+        for s in seeds:
+            m = load_model(o, R, v, s, tag)
+            if m is not None:
+                cs[f"{v}{tag}/s{s}"] = (lambda mm=m: NeuralController(mm))
+    return cs
+
+
+@torch.no_grad()
+def run_one(o, ep, R, gain, leak, name, make, **kw):
+    ctrl = make()
+    if name == "M1":
+        return rollout(o, ep, ctrl, burn=WARM + BURN, **kw)
+    if name == "M0":
+        return rollout(o, ep, ctrl, t0=WARM, burn=BURN, **kw)
+    return run_handover(o, ep, R, ctrl, burn=BURN, **kw)
+
+
+def radial_curve(o, img, half=None, rmin=2, rmax=15):
+    out = []
+    for a in range(rmin, rmax):
+        m = (o.R >= a) & (o.R < a + 1)
+        if half == "right":
+            m = m & (o.U >= o.cfg.dh_xmin)
+        elif half == "left":
+            m = m & (o.U <= -o.cfg.dh_xmin)
+        out.append(img[:, m].mean().item())
+    return out
+
+
+@torch.no_grad()
+def planet_snr(o, res, ep, contrast, n_frames, seed=0):
+    """Aperture-photometry detection SNR of a planet at PLANET after n_frames of integration.
+
+    Noise = spatial std of 8 reference apertures at the same separation inside the right half-plane
+    (same long-exposure image, includes speckle + photon + read noise), small-sample corrected.
+    """
+    g = torch.Generator(device=o.device).manual_seed(seed)
+    gain = (ep.n_phot * o.peak_frac * n_frames).reshape(-1, 1, 1)
+    mean = (res["img"] + contrast * res["planet_img"]) * gain
+    cnt = torch.poisson(mean.clamp_min(0), generator=g) + o.cfg.ron_fp * math.sqrt(n_frames) * torch.randn(
+        mean.shape, device=o.device, generator=g)
+    rad = 0.8
+    ap = lambda ux, uy: (((o.U - ux) ** 2 + (o.V - uy) ** 2) <= rad ** 2).float()
+    r0 = math.hypot(*PLANET)
+    sig = (cnt * ap(*PLANET)).sum((-2, -1))
+    refs = []
+    for k in (1, 2, 3, 4):
+        for sgn in (1, -1):
+            th = sgn * k * 1.5 / r0
+            refs.append((cnt * ap(r0 * math.cos(th), r0 * math.sin(th))).sum((-2, -1)))
+    refs = torch.stack(refs, 1)
+    snr = (sig - refs.mean(1)) / (refs.std(1) * math.sqrt(1 + 1 / refs.shape[1]) + 1e-9)
+    return snr
+
+
+@torch.no_grad()
+def evaluate_set(o, R, Pm, gain, leak, ep, cs, planet=True, broadband=False, snr_contrasts=(1e-4, 3e-5, 1e-5)):
+    out = {}
+    for name, make in cs.items():
+        res = run_one(o, ep, R, gain, leak, name, make, planet=PLANET if planet else None, broadband=broadband)
+        s = summarize(o, res)
+        s["radial_right"] = radial_curve(o, res["img"], "right")
+        s["radial_left"] = radial_curve(o, res["img"], "left")
+        if planet:
+            nfr = res["C_right"].shape[1] - res["burn"]
+            for c in snr_contrasts:
+                snr = planet_snr(o, res, ep, c, nfr)
+                s[f"snr_{c:.0e}"] = snr.mean().item()
+                s[f"snr_{c:.0e}_median"] = snr.median().item()
+                s[f"det5_{c:.0e}"] = (snr > 5).float().mean().item()
+        out[name] = s
+        out[name]["_img"] = res["img"].mean(0).cpu()
+    return out
+
+
+def aggregate(table, seeds):
+    """Mean / std over training seeds for the AI variants; scalars only."""
+    agg = {}
+    for name, s in table.items():
+        base = name.split("/")[0]
+        agg.setdefault(base, []).append({k: v for k, v in s.items() if isinstance(v, float)})
+    out = {}
+    for base, lst in agg.items():
+        keys = lst[0].keys()
+        out[base] = {k: sum(d[k] for d in lst) / len(lst) for k in keys}
+        if len(lst) > 1:
+            for k in ("C_right", "C_left", "C_full", "phase_rms_rad", "snr_3e-05", "snr_1e-04", "snr_1e-05"):
+                if k in lst[0]:
+                    m = out[base][k]
+                    out[base][k + "_seedstd"] = (sum((d[k] - m) ** 2 for d in lst) / (len(lst) - 1)) ** 0.5
+        out[base]["n_seeds"] = len(lst)
+    return out
+
+
+def md_table(agg, lat=None, order=("M0", "M1", "M2", "ideal_pred", "M3", "M4", "M5a", "M5b", "M6")):
+    lam_nm = MAIN.lam0 * 1e9
+    rows = ["| ID | Phase RMS (rad / nm) | Strehl | C_right | C_left | SNR(1e-4) | SNR(3e-5) | SNR(1e-5) | Inference (ms) |",
+            "|:--|--:|--:|--:|--:|--:|--:|--:|--:|"]
+    names = [n for n in order if n in agg] + [n for n in agg if n not in order]
+    for n in names:
+        a = agg[n]
+        sd = f" ± {a['C_right_seedstd']:.1e}" if "C_right_seedstd" in a else ""
+        l = f"{lat[n]:.3f}" if lat and n in lat else "–"
+        rows.append(f"| {n} | {a['phase_rms_rad']:.3f} / {a['phase_rms_rad']*lam_nm/(2*math.pi):.0f} | {a['strehl']:.3f} | "
+                    f"{a['C_right']:.2e}{sd} | {a['C_left']:.2e} | {a.get('snr_1e-04', float('nan')):.1f} | "
+                    f"{a.get('snr_3e-05', float('nan')):.1f} | {a.get('snr_1e-05', float('nan')):.1f} | {l} |")
+    return "\n".join(rows)
+
+
+@torch.no_grad()
+def latency(o, R, variant="M5b", seed=0, n=3000):
+    """Batch-1 latency of one full control step (torch.cuda.Event), eager and as a static CUDA graph (both FP32)."""
+    from .deploy import GraphedController, equivalence, time_step
+    m = load_model(o, R, variant, seed) or Controller2D(o, variant, R=R).to(o.device).eval()
+    ns, nd, na, dev = o.cfg.n_sub, o.cfg.n_det, o.cfg.n_act, o.device
+    obs = {"gx": torch.randn(1, ns, ns, device=dev) * 0.1, "gy": torch.randn(1, ns, ns, device=dev) * 0.1,
+           "isub": torch.ones(1, ns, ns, device=dev), "Cn": torch.rand(1, nd, nd, device=dev) * 1e-5}
+    c = torch.zeros(1, na, na, device=dev)
+    box = {"st": m.init_state(1, c)}
+
+    def eager():
+        _, box["st"], _ = m.act(obs, c, c, box["st"])
+
+    fast = GraphedController(m, ns, nd)
+    full = {**obs, "c_app": c, "c_last": c}
+    out = {"params": m.n_params(), "eager": time_step(eager, n), "cuda_graph": time_step(lambda: fast.step(full), n),
+           "graph_vs_eager_max_abs_diff_rad": equivalence(m, ns, nd)}
+    return out
+
+
+def strip(d):
+    return {k: {kk: vv for kk, vv in v.items() if not kk.startswith("_")} for k, v in d.items()}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("mode", choices=["main", "sweeps", "latency"])
+    ap.add_argument("--seeds", type=int, nargs="+", default=[0])
+    ap.add_argument("--episodes", type=int, default=50)
+    ap.add_argument("--out", default="")
+    args = ap.parse_args()
+    dev = "cuda"
+    cfg = MAIN
+    o, R, Pm = setup(cfg, dev)
+    gain, leak = tune_m1(cfg, o, R)
+    os.makedirs(os.path.join(ROOT, "results"), exist_ok=True)
+
+    if args.mode == "latency":
+        res = {"gpu": torch.cuda.get_device_name(0), "dtype": "float32 / complex64", "batch": 1}
+        for v in AI:
+            res[v] = latency(o, R, v)
+            print(v, json.dumps(res[v]), flush=True)
+        json.dump(res, open(os.path.join(ROOT, "results", args.out or "latency.json"), "w"), indent=1)
+        return
+
+    if args.mode == "main":
+        T = WARM + BURN + 200
+        ep = generate_episode(cfg, o, args.episodes, T, seed=SEED_TEST)
+        cs = controllers(o, R, Pm, gain, leak, args.seeds)
+        ep_p = generate_episode(cfg, o, args.episodes, T, seed=SEED_TEST, predict=True)
+        tab = evaluate_set(o, R, Pm, gain, leak, ep_p, cs)
+        imgs = {k: v.pop("_img") for k, v in tab.items()}
+        agg = aggregate(tab, args.seeds)
+        lat = None
+        lp = os.path.join(ROOT, "results", "latency.json")
+        if os.path.exists(lp):
+            lat = {k: v["cuda_graph"]["ms_cuda_event"] for k, v in json.load(open(lp)).items() if isinstance(v, dict)}
+        md = md_table(agg, lat)
+        print(md)
+        name = args.out or f"main_seeds{''.join(map(str, args.seeds))}"
+        json.dump({"per_run": strip(tab), "agg": agg, "markdown": md, "n_episodes": args.episodes,
+                   "frames_scored": 200, "cfg": {k: (list(v) if isinstance(v, tuple) else v) for k, v in cfg.__dict__.items()}},
+                  open(os.path.join(ROOT, "results", name + ".json"), "w"), indent=1)
+        torch.save(imgs, os.path.join(ROOT, "results", name + "_images.pt"))
+        return
+
+    # ---------------- sweeps ----------------
+    B, T = 24, WARM + BURN + 120
+    out = {}
+    path = os.path.join(ROOT, "results", args.out or "sweeps.json")
+
+    def run(tag, key, cfg_i=None, cs_tag="", ai=AI, **epkw):
+        c = cfg if cfg_i is None else cfg_i
+        oo, RR, PP = (o, R, Pm) if cfg_i is None else setup(c, dev)
+        cs = controllers(oo, RR, PP, gain, leak, args.seeds, tag=cs_tag, ai=ai)
+        bb = "lam_ratios" in epkw and len(epkw["lam_ratios"]) > 1
+        ep = generate_episode(c, oo, B if not bb else 12, T, seed=SEED_TEST + 1, predict=True, **epkw)
+        tab = evaluate_set(oo, RR, PP, gain, leak, ep, cs, planet=not bb, broadband=bb)
+        for v in tab.values():
+            v.pop("_img")
+        out.setdefault(tag, {})[key] = aggregate(tab, args.seeds)
+        a = out[tag][key]
+        print(tag, key, {n: f"{a[n]['C_right']:.2e}" for n in a}, flush=True)
+        json.dump(out, open(path, "w"), indent=1)
+
+    for h in [0.0, 5e3, 10e3, 12e3, 15e3]:
+        run("altitude_km", f"{h/1e3:g}", h2=h)
+    for bw in [0.0, 0.02, 0.05, 0.10, 0.20]:
+        lrs = (1.0,) if bw == 0 else tuple(1.0 + bw * (k / 6.0 - 0.5) for k in range(7))
+        run("bandwidth", f"{bw:.2f}", lam_ratios=lrs)
+    for n in [1e8, 1e7, 1e6, 1e5, 1e4]:
+        run("n_phot", f"{n:.0e}", n_phot=n)
+    for nc in [0.0, 25.0]:
+        run("ncpa_nm", f"{nc:g}", ncpa_nm=nc)
+        run("ncpa_nm_finetuned", f"{nc:g}", cs_tag="_ncpa", ai=["M4", "M5a", "M5b"], ncpa_nm=nc)
+    for v in [10.0, 20.0, 27.5, 35.0, 45.0]:
+        run("jet_speed", f"{v:g}", wind_speeds=(None, v))
+    for rot in [0.0, 90.0, 180.0]:
+        run("wind_flip_deg", f"{rot:g}", wind_event=(WARM + BURN + 20, 1, math.radians(rot)))
+    for a1, a2 in [(0.990, 0.999), (0.997, 0.9997), (0.999, 0.9999), (0.9997, 0.99997), (1.0, 1.0)]:
+        run("boiling_alpha", f"{a1}/{a2}", cfg_i=cfg.with_(alpha1=a1, alpha2=a2))
+    print("saved", path)
+
+
+if __name__ == "__main__":
+    main()
