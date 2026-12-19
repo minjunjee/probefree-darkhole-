@@ -97,9 +97,9 @@ def time_step(step_fn, n: int = 3000, warm: int = 300):
     torch.cuda.synchronize()
     wall = (time.perf_counter() - t0) / n * 1e3
     ev = e0.elapsed_time(e1) / n
-    # per-step distribution on the GPU timeline (one event per step, no synchronisation in between).  On a GPU that is
-    # shared with other jobs the steps that are interrupted by another job's time slice form a slow tail; the median
-    # is the step time while this process holds the GPU, the mean above includes the waiting.
+    # per-step distribution on the GPU timeline (one event per step, no synchronisation in between).  Benchmark on an
+    # idle GPU: when other jobs share it, interrupted steps form a ~7 ms tail, and for a CPU-bound path (eager) the work
+    # queued during those waits hides the CPU time, so even the median is then too optimistic.
     m = min(n, 2000)
     evs = [torch.cuda.Event(enable_timing=True) for _ in range(m + 1)]
     evs[0].record()

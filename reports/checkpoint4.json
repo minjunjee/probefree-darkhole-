@@ -70,7 +70,7 @@
    "exoplanet_snr_3e-5": 5.349540074666341,
    "exoplanet_snr_1e-5": 2.0470985571543374,
    "detect_frac_snr5_3e-5": 0.45333332816759747,
-   "inference_ms": 0.3686400055885315,
+   "inference_ms": 0.3877120018005371,
    "n_seeds": 3,
    "C_right_seedstd": 5.7587192248017156e-08,
    "C_left_seedstd": 2.8727190942159417e-08,
@@ -89,7 +89,7 @@
    "exoplanet_snr_3e-5": 6.722609043121338,
    "exoplanet_snr_1e-5": 2.3486804167429605,
    "detect_frac_snr5_3e-5": 0.6933333277702332,
-   "inference_ms": 0.46134400367736816,
+   "inference_ms": 0.48179200291633606,
    "n_seeds": 3,
    "C_right_seedstd": 6.508360715875622e-08,
    "C_left_seedstd": 8.54718083093589e-08,
@@ -108,7 +108,7 @@
    "exoplanet_snr_3e-5": 18.122737248738606,
    "exoplanet_snr_1e-5": 5.733149687449138,
    "detect_frac_snr5_3e-5": 0.9933333198229471,
-   "inference_ms": 0.39740800857543945,
+   "inference_ms": 0.4033600091934204,
    "n_seeds": 3,
    "C_right_seedstd": 8.695799870162571e-09,
    "C_left_seedstd": 1.430668095732324e-07,
@@ -127,7 +127,7 @@
    "exoplanet_snr_3e-5": 18.084867477416992,
    "exoplanet_snr_1e-5": 5.807510852813721,
    "detect_frac_snr5_3e-5": 1.0,
-   "inference_ms": 0.46134400367736816,
+   "inference_ms": 0.48284798860549927,
    "n_seeds": 3,
    "C_right_seedstd": 5.6610544060383037e-08,
    "C_left_seedstd": 1.4238181655350025e-07,
@@ -146,7 +146,7 @@
    "exoplanet_snr_3e-5": 9.60077158610026,
    "exoplanet_snr_1e-5": 3.157541036605835,
    "detect_frac_snr5_3e-5": 0.8533332943916321,
-   "inference_ms": 0.37004798650741577,
+   "inference_ms": 0.4116159975528717,
    "n_seeds": 3,
    "C_right_seedstd": 1.708944991057535e-08,
    "C_left_seedstd": 4.845645851275841e-07,
@@ -165,7 +165,7 @@
    "exoplanet_snr_3e-5": 13.235413551330566,
    "exoplanet_snr_1e-5": 4.279448986053467,
    "detect_frac_snr5_3e-5": 0.9799999594688416,
-   "inference_ms": 0.8253439962863922,
+   "inference_ms": 0.8812800049781799,
    "n_seeds": 1
   }
  },
@@ -184,188 +184,228 @@
   "dtype": "float32 / complex64",
   "batch": 1,
   "timer": "torch.cuda.Event: ms_cuda_event = mean over 2000 consecutive control steps, ms_event_pXX = per-step percentiles",
-  "gpu_utilisation_by_other_jobs_before_benchmark_percent": "98",
-  "other_processes_on_gpu": 3,
+  "other_processes_on_gpu": 0,
   "M3": {
    "params": 477510,
    "eager": {
-    "ms_cuda_event": 2.16389208984375,
-    "ms_wall": 2.1672774609178305,
-    "ms_event_p10": 0.5468159914016724,
-    "ms_event_p50": 0.5570560097694397,
-    "ms_event_p90": 7.2867841720581055,
-    "ms_event_p99": 7.372799873352051,
-    "ms_p50_sync": 7.271375507116318,
-    "ms_p99_sync": 7.391873747110367
+    "ms_cuda_event": 0.870589111328125,
+    "ms_wall": 0.870603371411562,
+    "ms_event_p10": 0.8899520039558411,
+    "ms_event_p50": 0.8956480026245117,
+    "ms_event_p90": 0.9025920033454895,
+    "ms_event_p99": 0.9120960235595703,
+    "ms_p50_sync": 0.891566276550293,
+    "ms_p99_sync": 0.9047389030456543
    },
    "cuda_graph": {
-    "ms_cuda_event": 1.4500994873046875,
-    "ms_wall": 1.453485755249858,
-    "ms_event_p10": 0.3686400055885315,
-    "ms_event_p50": 0.3686400055885315,
-    "ms_event_p90": 7.074431896209717,
-    "ms_event_p99": 7.1976637840271,
-    "ms_p50_sync": 7.0829689502716064,
-    "ms_p99_sync": 7.1889907121658325
+    "ms_cuda_event": 0.38513912963867186,
+    "ms_wall": 0.38515210151672363,
+    "ms_event_p10": 0.3840000033378601,
+    "ms_event_p50": 0.3877120018005371,
+    "ms_event_p90": 0.38915199041366577,
+    "ms_event_p99": 0.3901439905166626,
+    "ms_p50_sync": 0.3973618149757385,
+    "ms_p99_sync": 0.4024580121040344
    },
    "graph_vs_eager_max_abs_diff_rad": 0.0
   },
   "M4": {
    "params": 477510,
    "eager": {
-    "ms_cuda_event": 2.7668544921875,
-    "ms_wall": 2.7695198841392994,
-    "ms_event_p10": 0.6969599723815918,
-    "ms_event_p50": 0.7366399765014648,
-    "ms_event_p90": 7.45136022567749,
-    "ms_event_p99": 7.522687911987305,
-    "ms_p50_sync": 7.439911365509033,
-    "ms_p99_sync": 7.551383227109909
+    "ms_cuda_event": 1.1386776123046876,
+    "ms_wall": 1.1386942435055971,
+    "ms_event_p10": 1.1719039678573608,
+    "ms_event_p50": 1.1801600456237793,
+    "ms_event_p90": 1.1905920505523682,
+    "ms_event_p99": 1.2042560577392578,
+    "ms_p50_sync": 1.1740364134311676,
+    "ms_p99_sync": 1.2042857706546783
    },
    "cuda_graph": {
-    "ms_cuda_event": 1.832308349609375,
-    "ms_wall": 1.8346993774175644,
-    "ms_event_p10": 0.4586560130119324,
-    "ms_event_p50": 0.46134400367736816,
-    "ms_event_p90": 7.192160129547119,
-    "ms_event_p99": 7.2923197746276855,
-    "ms_p50_sync": 7.182363420724869,
-    "ms_p99_sync": 7.289763540029526
+    "ms_cuda_event": 0.47942620849609374,
+    "ms_wall": 0.4794354569166899,
+    "ms_event_p10": 0.47910401225090027,
+    "ms_event_p50": 0.48179200291633606,
+    "ms_event_p90": 0.48345598578453064,
+    "ms_event_p99": 0.48447999358177185,
+    "ms_p50_sync": 0.49154460430145264,
+    "ms_p99_sync": 0.49755722284317017
    },
    "graph_vs_eager_max_abs_diff_rad": 0.0
   },
   "M5a": {
    "params": 477510,
    "eager": {
-    "ms_cuda_event": 2.38874365234375,
-    "ms_wall": 2.3910647444427013,
-    "ms_event_p10": 0.603551983833313,
-    "ms_event_p50": 0.6219519972801208,
-    "ms_event_p90": 7.347904205322266,
-    "ms_event_p99": 7.4225921630859375,
-    "ms_p50_sync": 7.326442748308182,
-    "ms_p99_sync": 7.444150745868683
+    "ms_cuda_event": 0.9912446899414062,
+    "ms_wall": 0.9912597890943289,
+    "ms_event_p10": 1.0111360549926758,
+    "ms_event_p50": 1.0171840190887451,
+    "ms_event_p90": 1.024832010269165,
+    "ms_event_p99": 1.0444480180740356,
+    "ms_p50_sync": 1.013435423374176,
+    "ms_p99_sync": 1.0276176035404205
    },
    "cuda_graph": {
-    "ms_cuda_event": 1.5575574951171876,
-    "ms_wall": 1.5608866028487682,
-    "ms_event_p10": 0.3947199881076813,
-    "ms_event_p50": 0.39740800857543945,
-    "ms_event_p90": 7.110176086425781,
-    "ms_event_p99": 7.229119777679443,
-    "ms_p50_sync": 7.105372846126556,
-    "ms_p99_sync": 7.211904972791672
+    "ms_cuda_event": 0.41367282104492187,
+    "ms_wall": 0.4136813264340162,
+    "ms_event_p10": 0.4012799859046936,
+    "ms_event_p50": 0.4033600091934204,
+    "ms_event_p90": 0.4176959991455078,
+    "ms_event_p99": 0.4183039963245392,
+    "ms_p50_sync": 0.4115849733352661,
+    "ms_p99_sync": 0.41623786091804504
    },
    "graph_vs_eager_max_abs_diff_rad": 0.0
   },
   "M5b": {
    "params": 477510,
    "eager": {
-    "ms_cuda_event": 2.782249755859375,
-    "ms_wall": 2.7845239508897066,
-    "ms_event_p10": 0.6969599723815918,
-    "ms_event_p50": 0.7386879920959473,
-    "ms_event_p90": 7.450240135192871,
-    "ms_event_p99": 7.525760173797607,
-    "ms_p50_sync": 7.452040910720825,
-    "ms_p99_sync": 7.548913359642029
+    "ms_cuda_event": 1.1424764404296874,
+    "ms_wall": 1.1424912679940462,
+    "ms_event_p10": 1.16486394405365,
+    "ms_event_p50": 1.1713279485702515,
+    "ms_event_p90": 1.1802239418029785,
+    "ms_event_p99": 1.1933759450912476,
+    "ms_p50_sync": 1.1668093502521515,
+    "ms_p99_sync": 1.1892765760421753
    },
    "cuda_graph": {
-    "ms_cuda_event": 1.8609134521484374,
-    "ms_wall": 1.8642670903354883,
-    "ms_event_p10": 0.4588479995727539,
-    "ms_event_p50": 0.46134400367736816,
-    "ms_event_p90": 7.203360080718994,
-    "ms_event_p99": 7.307744026184082,
-    "ms_p50_sync": 7.19863548874855,
-    "ms_p99_sync": 7.2980597615242
+    "ms_cuda_event": 0.4800431823730469,
+    "ms_wall": 0.480051938444376,
+    "ms_event_p10": 0.47936001420021057,
+    "ms_event_p50": 0.48284798860549927,
+    "ms_event_p90": 0.4838719964027405,
+    "ms_event_p99": 0.4845759868621826,
+    "ms_p50_sync": 0.49153342843055725,
+    "ms_p99_sync": 0.4965588450431824
    },
    "graph_vs_eager_max_abs_diff_rad": 0.0,
    "compiled": {
-    "ms_cuda_event": 1.34375048828125,
-    "ms_wall": 1.3471234925091267,
-    "ms_event_p10": 0.34624001383781433,
-    "ms_event_p50": 0.3487040102481842,
-    "ms_event_p90": 7.0708160400390625,
-    "ms_event_p99": 7.184607982635498,
-    "ms_p50_sync": 7.076900452375412,
-    "ms_p99_sync": 7.170040160417557
+    "ms_cuda_event": 0.372636962890625,
+    "ms_wall": 0.3726526256650686,
+    "ms_event_p10": 0.37363201379776,
+    "ms_event_p50": 0.3749760091304779,
+    "ms_event_p90": 0.37696000933647156,
+    "ms_event_p99": 0.3770880103111267,
+    "ms_p50_sync": 0.426221638917923,
+    "ms_p99_sync": 0.4310682415962219
    }
   },
   "M6": {
    "params": 477510,
    "eager": {
-    "ms_cuda_event": 2.164440185546875,
-    "ms_wall": 2.1677441764622927,
-    "ms_event_p10": 0.5468159914016724,
-    "ms_event_p50": 0.5570560097694397,
-    "ms_event_p90": 7.28985595703125,
-    "ms_event_p99": 7.370751857757568,
-    "ms_p50_sync": 7.283572107553482,
-    "ms_p99_sync": 7.3962099850177765
+    "ms_cuda_event": 0.8635071411132812,
+    "ms_wall": 0.8635220695286989,
+    "ms_event_p10": 0.8907840251922607,
+    "ms_event_p50": 0.895904004573822,
+    "ms_event_p90": 0.9014719724655151,
+    "ms_event_p99": 0.9128640294075012,
+    "ms_p50_sync": 0.8894465863704681,
+    "ms_p99_sync": 0.9091533720493317
    },
    "cuda_graph": {
-    "ms_cuda_event": 1.44507958984375,
-    "ms_wall": 1.4483950901776552,
-    "ms_event_p10": 0.3686400055885315,
-    "ms_event_p50": 0.37004798650741577,
-    "ms_event_p90": 7.08403205871582,
-    "ms_event_p99": 7.198336124420166,
-    "ms_p50_sync": 7.079869508743286,
-    "ms_p99_sync": 7.193122059106827
+    "ms_cuda_event": 0.4117047424316406,
+    "ms_wall": 0.4117138423025608,
+    "ms_event_p10": 0.3993600010871887,
+    "ms_event_p50": 0.4116159975528717,
+    "ms_event_p90": 0.4153600037097931,
+    "ms_event_p99": 0.4177919924259186,
+    "ms_p50_sync": 0.40955841541290283,
+    "ms_p99_sync": 0.4145577549934387
    },
    "graph_vs_eager_max_abs_diff_rad": 0.0
   },
   "M5c": {
    "params": 481250,
    "eager": {
-    "ms_cuda_event": 2.7537001953125,
-    "ms_wall": 2.757045855745673,
-    "ms_event_p10": 0.6928640007972717,
-    "ms_event_p50": 0.7366080284118652,
-    "ms_event_p90": 7.452032089233398,
-    "ms_event_p99": 7.530879974365234,
-    "ms_p50_sync": 7.453784346580505,
-    "ms_p99_sync": 7.557980716228485
+    "ms_cuda_event": 1.1641500244140626,
+    "ms_wall": 1.1641792263835669,
+    "ms_event_p10": 1.1967999935150146,
+    "ms_event_p50": 1.2025279998779297,
+    "ms_event_p90": 1.2105920314788818,
+    "ms_event_p99": 1.2283519506454468,
+    "ms_p50_sync": 1.1973604559898376,
+    "ms_p99_sync": 1.2194998562335968
    },
    "cuda_graph": {
-    "ms_cuda_event": 1.803713134765625,
-    "ms_wall": 1.8060471843928099,
-    "ms_event_p10": 0.4546560049057007,
-    "ms_event_p50": 0.4567039906978607,
-    "ms_event_p90": 7.201791763305664,
-    "ms_event_p99": 7.3021440505981445,
-    "ms_p50_sync": 7.196027785539627,
-    "ms_p99_sync": 7.295053452253342
+    "ms_cuda_event": 0.49148580932617186,
+    "ms_wall": 0.491495717316866,
+    "ms_event_p10": 0.4926399886608124,
+    "ms_event_p50": 0.4935680031776428,
+    "ms_event_p90": 0.4942399859428406,
+    "ms_event_p99": 0.49561598896980286,
+    "ms_p50_sync": 0.5046874284744263,
+    "ms_p99_sync": 0.5089156329631805
    },
    "graph_vs_eager_max_abs_diff_rad": 0.0
   },
-  "earlier_run_one_other_process_on_gpu": {
-   "M3": {
-    "eager": 1.9828565673828125,
-    "cuda_graph": 0.7411592407226563
+  "gpu_utilisation_before_benchmark_percent": "86",
+  "note": "Measured on an idle GPU (no other process). The utilisation value above was read after this process had already built the optical model, so it reflects this process, not other jobs. ms_cuda_event = mean over 2000 consecutive control steps; ms_event_pXX = per-step percentiles; ms_pXX_sync = wall clock with a synchronisation after every step.",
+  "earlier_runs_on_shared_gpu": {
+   "note": "For the record: means measured while other jobs shared the GPU are inflated by time-slicing waits. The per-step median of the eager path in the 3-process run (0.56-0.74 ms) is NOT a valid step time: eager is CPU-bound, and while the GPU was held by another job the queued work hid the CPU time. Use the idle-GPU numbers.",
+   "three_other_processes": {
+    "M3": {
+     "eager_mean_ms": 2.16389208984375,
+     "eager_event_p50_ms": 0.5570560097694397,
+     "cuda_graph_mean_ms": 1.4500994873046875,
+     "cuda_graph_event_p50_ms": 0.3686400055885315
+    },
+    "M4": {
+     "eager_mean_ms": 2.7668544921875,
+     "eager_event_p50_ms": 0.7366399765014648,
+     "cuda_graph_mean_ms": 1.832308349609375,
+     "cuda_graph_event_p50_ms": 0.46134400367736816
+    },
+    "M5a": {
+     "eager_mean_ms": 2.38874365234375,
+     "eager_event_p50_ms": 0.6219519972801208,
+     "cuda_graph_mean_ms": 1.5575574951171876,
+     "cuda_graph_event_p50_ms": 0.39740800857543945
+    },
+    "M5b": {
+     "eager_mean_ms": 2.782249755859375,
+     "eager_event_p50_ms": 0.7386879920959473,
+     "cuda_graph_mean_ms": 1.8609134521484374,
+     "cuda_graph_event_p50_ms": 0.46134400367736816
+    },
+    "M6": {
+     "eager_mean_ms": 2.164440185546875,
+     "eager_event_p50_ms": 0.5570560097694397,
+     "cuda_graph_mean_ms": 1.44507958984375,
+     "cuda_graph_event_p50_ms": 0.37004798650741577
+    },
+    "M5c": {
+     "eager_mean_ms": 2.7537001953125,
+     "eager_event_p50_ms": 0.7366080284118652,
+     "cuda_graph_mean_ms": 1.803713134765625,
+     "cuda_graph_event_p50_ms": 0.4567039906978607
+    }
    },
-   "M4": {
-    "eager": 1.46620703125,
-    "cuda_graph": 0.9063740844726562
-   },
-   "M5a": {
-    "eager": 1.2616536865234376,
-    "cuda_graph": 0.798618408203125
-   },
-   "M5b": {
-    "eager": 1.4562325439453125,
-    "cuda_graph": 0.9174501342773438,
-    "compiled": 0.6873770141601563
-   },
-   "M6": {
-    "eager": 1.1409180908203125,
-    "cuda_graph": 0.7370693359375
+   "one_other_process": {
+    "M3": {
+     "eager_mean_ms": 1.9828565673828125,
+     "cuda_graph_mean_ms": 0.7411592407226563
+    },
+    "M4": {
+     "eager_mean_ms": 1.46620703125,
+     "cuda_graph_mean_ms": 0.9063740844726562
+    },
+    "M5a": {
+     "eager_mean_ms": 1.2616536865234376,
+     "cuda_graph_mean_ms": 0.798618408203125
+    },
+    "M5b": {
+     "eager_mean_ms": 1.4562325439453125,
+     "cuda_graph_mean_ms": 0.9174501342773438
+    },
+    "M6": {
+     "eager_mean_ms": 1.1409180908203125,
+     "cuda_graph_mean_ms": 0.7370693359375
+    }
    }
-  },
-  "note": "The benchmark GPU was shared with other jobs. ms_event_p50 = step time while this process holds the GPU; ms_cuda_event (mean) additionally contains the waits for the other jobs' time slices (bimodal distribution, see ms_event_p90)."
+  }
  },
- "markdown_table": "| ID | Phase RMS (rad / nm) | Strehl | C_right | C_left | Exoplanet SNR (1e-4 / 3e-5) | Inference (ms) |\n|:--|--:|--:|--:|--:|--:|--:|\n| M0 보정 없음 | 2.680 / 704 | 0.037 | 1.19e-3 | 1.19e-3 | −0.1 / −0.1 | 해당 없음 |\n| M1 적분 제어기 | 0.275 / 72 | 0.920 | 3.32e-5 | 3.06e-5 | 3.0 / 1.1 | 해당 없음 |\n| M2 위상 오라클 (지연 0) | 0.153 / 40 | 0.971 | 8.16e-6 | 8.19e-6 | 19.1 / 6.1 | 해당 없음 |\n| 참고: 이상적 위상 예측기 | 0.209 / 55 | 0.951 | 1.09e-5 | 1.09e-5 | 18.5 / 5.8 | 해당 없음 |\n| M3 AI-위상 MSE | 0.205 / 54 | 0.952 | (1.27 ± 0.01)e-5 | (1.26 ± 0.00)e-5 | 16.9 ± 0.3 / 5.3 ± 0.1 | 0.37 |\n| M4 AI-전방향 DH | 0.212 / 56 | 0.949 | (1.08 ± 0.01)e-5 | (1.08 ± 0.01)e-5 | 22.5 ± 0.7 / 6.7 ± 0.1 | 0.46 |\n| M5a AI-반평면 (동공 밝기) | 0.227 / 60 | 0.943 | (4.28 ± 0.01)e-6 | (3.08 ± 0.01)e-5 | 64.8 ± 0.1 / 18.1 ± 0.0 | 0.40 |\n| **M5b AI-반평면 (초점면, 제안)** | 0.221 / 58 | 0.946 | **(4.55 ± 0.06)e-6** | (3.07 ± 0.01)e-5 | 63.4 ± 0.8 / 18.1 ± 0.2 | 0.46 |\n| M6 AI-반평면 (기울기만) | 0.223 / 59 | 0.945 | (5.91 ± 0.02)e-6 | (2.99 ± 0.05)e-5 | 32.6 ± 1.6 / 9.6 ± 0.5 | 0.37 |\n| 보너스 M5c: 2단계 초점면 전용 (1단계 = M3) | 0.226 / 59 | 0.944 | 6.23e-6 | 4.64e-5 | 45.0 / 13.2 | 0.83 |",
+ "markdown_table": "| ID | Phase RMS (rad / nm) | Strehl | C_right | C_left | Exoplanet SNR (1e-4 / 3e-5) | Inference (ms) |\n|:--|--:|--:|--:|--:|--:|--:|\n| M0 보정 없음 | 2.680 / 704 | 0.037 | 1.19e-3 | 1.19e-3 | −0.1 / −0.1 | 해당 없음 |\n| M1 적분 제어기 | 0.275 / 72 | 0.920 | 3.32e-5 | 3.06e-5 | 3.0 / 1.1 | 해당 없음 |\n| M2 위상 오라클 (지연 0) | 0.153 / 40 | 0.971 | 8.16e-6 | 8.19e-6 | 19.1 / 6.1 | 해당 없음 |\n| 참고: 이상적 위상 예측기 | 0.209 / 55 | 0.951 | 1.09e-5 | 1.09e-5 | 18.5 / 5.8 | 해당 없음 |\n| M3 AI-위상 MSE | 0.205 / 54 | 0.952 | (1.27 ± 0.01)e-5 | (1.26 ± 0.00)e-5 | 16.9 ± 0.3 / 5.3 ± 0.1 | 0.39 |\n| M4 AI-전방향 DH | 0.212 / 56 | 0.949 | (1.08 ± 0.01)e-5 | (1.08 ± 0.01)e-5 | 22.5 ± 0.7 / 6.7 ± 0.1 | 0.48 |\n| M5a AI-반평면 (동공 밝기) | 0.227 / 60 | 0.943 | (4.28 ± 0.01)e-6 | (3.08 ± 0.01)e-5 | 64.8 ± 0.1 / 18.1 ± 0.0 | 0.40 |\n| **M5b AI-반평면 (초점면, 제안)** | 0.221 / 58 | 0.946 | **(4.55 ± 0.06)e-6** | (3.07 ± 0.01)e-5 | 63.4 ± 0.8 / 18.1 ± 0.2 | 0.48 |\n| M6 AI-반평면 (기울기만) | 0.223 / 59 | 0.945 | (5.91 ± 0.02)e-6 | (2.99 ± 0.05)e-5 | 32.6 ± 1.6 / 9.6 ± 0.5 | 0.41 |\n| 보너스 M5c: 2단계 초점면 전용 (1단계 = M3) | 0.226 / 59 | 0.944 | 6.23e-6 | 4.64e-5 | 45.0 / 13.2 | 0.88 |",
  "sweeps_C_right": {
   "altitude_km": {
    "0": {

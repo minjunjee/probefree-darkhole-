@@ -214,7 +214,7 @@ def main():
 
     if args.mode == "latency":
         import subprocess
-        try:        # the benchmark GPU may be shared with other jobs; record it so the numbers can be read correctly
+        try:        # record whether other processes share the GPU: shared-GPU timings are not valid step times
             q = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits", "-i",
                                 os.environ.get("CUDA_VISIBLE_DEVICES", "0")], capture_output=True, text=True).stdout.strip()
             nproc = len(subprocess.run(["nvidia-smi", "--query-compute-apps=pid", "--format=csv,noheader", "-i",
@@ -223,7 +223,7 @@ def main():
             q, nproc = "unknown", "unknown"
         res = {"gpu": torch.cuda.get_device_name(0), "dtype": "float32 / complex64", "batch": 1,
                "timer": "torch.cuda.Event: ms_cuda_event = mean over 2000 consecutive control steps, ms_event_pXX = per-step percentiles",
-               "gpu_utilisation_by_other_jobs_before_benchmark_percent": q, "other_processes_on_gpu": nproc}
+               "gpu_utilisation_before_benchmark_percent": q, "other_processes_on_gpu": nproc}   # run this on an idle GPU
         for v in AI + (["M5c"] if os.path.exists(os.path.join(ROOT, "ckpt", "M5c_s0.pt")) else []):
             res[v] = latency(o, R, v, compiled=(v == "M5b"))
             print(v, json.dumps(res[v]), flush=True)
