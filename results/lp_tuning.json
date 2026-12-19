@@ -1,0 +1,32 @@
+{
+ "what": "Hyper-parameter choice of the classical linear predictive controllers LP (phase only) and LPH (half-plane), src/baselines.py::LinearPredictive",
+ "data": "validation episodes only: seed SEED_VAL + 2 = 9002, 16 episodes x 240 frames, scored after frame 40 (never the test seed 777000)",
+ "chosen": {
+  "LP": {"k": 5, "nt": 8, "ridge": 0.01, "inv_leak": 0.3, "C_full": 1.363e-05},
+  "LPH": {"k": 5, "nt": 8, "ridge": 0.01, "inv_leak": 0.3, "cross": false, "amp_gain": 1.2, "C_right": 5.918e-06}
+ },
+ "references_on_the_same_episodes": {"M1_C_full": 3.327e-05, "M2_C_full": 8.101e-06, "ideal_phase_predictor_C_full": 1.128e-05},
+ "scan_LP_C_full": {
+  "history nt (k=5, ridge=1e-3, inv_leak=1)": {"3": 1.633e-05, "4": 1.533e-05, "6": 1.435e-05, "8": 1.404e-05, "10": 1.391e-05, "12": 1.383e-05, "16": 1.390e-05},
+  "stencil k (nt=6)": {"3": 1.550e-05, "5": 1.435e-05, "7": 1.420e-05},
+  "inv_leak (k=5, nt=8)": {"1.0": 1.404e-05, "0.5": 1.393e-05, "0.3": 1.396e-05, "0.2": 1.412e-05, "<=0.1 (nt=3)": "unstable"},
+  "ridge (k=5, nt=8, inv_leak=0.3)": {"1e-3": 1.396e-05, "3e-3": 1.376e-05, "1e-2": 1.363e-05},
+  "forgetting factor (k=5, nt=4)": {"1.0": 1.533e-05, "0.99": 1.528e-05, "0.97": 1.533e-05},
+  "no measurement noise (k=5, nt=6)": 1.345e-05
+ },
+ "scan_LPH_C_right": {
+  "k=5, nt=3, cross=True, amp_gain=1, ridge=1e-3, inv_leak=1": 8.124e-06,
+  "k=5, nt=8, cross=True, amp_gain=1, ridge=1e-3, inv_leak=0.3": 6.957e-06,
+  "k=5, nt=8, cross=False, amp_gain=1, ridge=1e-3, inv_leak=0.3": 6.530e-06,
+  "amp_gain (rest as previous line)": {"1.1": 6.339e-06, "1.2": 6.235e-06, "1.3": 6.219e-06},
+  "ridge (amp_gain=1.2)": {"1e-3": 6.235e-06, "3e-3 / 3e-2 (phase / amplitude)": 6.038e-06, "1e-2": 5.918e-06, "1e-2 / 1e-1": 5.909e-06, "3e-2": 6.034e-06},
+  "nt (amp_gain=1, ridge=1e-3)": {"6": 6.691e-06, "8": 6.530e-06, "10": 6.530e-06, "12": 6.562e-06},
+  "k (amp_gain=1, ridge=1e-3)": {"3": 7.067e-06, "5": 6.530e-06, "7": 6.652e-06}
+ },
+ "floor_of_the_fixed_linear_half_plane_matrix_A_R (oracle inputs, 16 episodes x 140 frames)": {
+  "true phase now + A_R true amplitude": 1.376e-06,
+  "ideal phase prediction + A_R ideal amplitude prediction": 4.105e-06,
+  "same with amp_gain 1.1": 3.937e-06,
+  "for comparison, Adam oracle (results/exp0.json): zero delay / causal bound": [6.5e-10, 2.94e-06]
+ }
+}

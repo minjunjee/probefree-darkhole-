@@ -14,7 +14,7 @@ import time
 
 import torch
 
-from .baselines import Integrator, NoAO, PhaseOracle
+from .baselines import Integrator, LinearPredictive, NoAO, PhaseOracle
 from .common import MAIN, ROOT, SEED_TEST, SPEC_ALPHA, WARM, run_handover, setup, tune_m1
 from .loop import generate_episode, rollout, summarize
 from .model import Controller2D, NeuralController, TwoStage, VARIANTS
@@ -50,6 +50,8 @@ def controllers(o, R, Pm, gain, leak, seeds, tag="", extra=True, ai=AI):
     cs = {"M0": lambda: NoAO(), "M1": lambda: Integrator(R, gain, leak), "M2": lambda: PhaseOracle(Pm, "now")}
     if extra:
         cs["ideal_pred"] = lambda: PhaseOracle(Pm, "pred")
+        cs["LP"] = lambda: LinearPredictive(o, R, half=False)       # classical linear prediction, phase only
+        cs["LPH"] = lambda: LinearPredictive(o, R, half=True)       # ... + half-plane offset (no neural network)
     for v in ai:
         for s in seeds:
             m = load_model(o, R, v, s, tag)
@@ -61,7 +63,7 @@ def controllers(o, R, Pm, gain, leak, seeds, tag="", extra=True, ai=AI):
 @torch.no_grad()
 def run_one(o, ep, R, gain, leak, name, make, **kw):
     ctrl = make()
-    if name == "M1":
+    if name in ("M1", "LP", "LPH"):       # run from frame 0 (LP / LPH do the integrator hand-over themselves)
         return rollout(o, ep, ctrl, burn=WARM + BURN, **kw)
     if name == "M0":
         return rollout(o, ep, ctrl, t0=WARM, burn=BURN, **kw)
@@ -102,6 +104,26 @@ def planet_snr(o, res, ep, contrast, n_frames, seed=0):
 
 
 @torch.no_grad()
+def false_alarm(o, res, ep, n_frames, seed=0, thr=5.0):
+    """Empirical false-alarm rate of the "SNR > thr" test: no planet is injected and each of the 7 apertures
+    (planet position + 6 references, all at the same separation) is tested in turn against the other six."""
+    g = torch.Generator(device=o.device).manual_seed(seed)
+    gain = (ep.n_phot * o.peak_frac * n_frames).reshape(-1, 1, 1)
+    mean = res["img"] * gain
+    cnt = torch.poisson(mean.clamp_min(0), generator=g) + o.cfg.ron_fp * math.sqrt(n_frames) * torch.randn(
+        mean.shape, device=o.device, generator=g)
+    ap = lambda ux, uy: (((o.U - ux) ** 2 + (o.V - uy) ** 2) <= 0.8 ** 2).float()
+    v = torch.stack([(cnt * ap(ux, uy)).sum((-2, -1)) for ux, uy in [PLANET] + REFS], 1)        # (B,7)
+    n = v.shape[1]
+    hits = 0
+    for i in range(n):
+        ref = v[:, [j for j in range(n) if j != i]]
+        snr = (v[:, i] - ref.mean(1)) / (ref.std(1) * math.sqrt(1 + 1 / ref.shape[1]) + 1e-9)
+        hits += (snr > thr).float().sum().item()
+    return hits / (n * v.shape[0])
+
+
+@torch.no_grad()
 def evaluate_set(o, R, Pm, gain, leak, ep, cs, planet=True, broadband=False, snr_contrasts=(1e-4, 3e-5, 1e-5)):
     out = {}
     for name, make in cs.items():
@@ -116,6 +138,7 @@ def evaluate_set(o, R, Pm, gain, leak, ep, cs, planet=True, broadband=False, snr
                 s[f"snr_{c:.0e}"] = snr.mean().item()
                 s[f"snr_{c:.0e}_median"] = snr.median().item()
                 s[f"det5_{c:.0e}"] = (snr > 5).float().mean().item()
+            s["false_alarm_snr5"] = false_alarm(o, res, ep, nfr)
         out[name] = s
         out[name]["_img"] = {"mean": res["img"].mean(0).cpu(), "ep0": res["img"][0].cpu()}
         if planet:                                   # off-axis (planet) image for unit flux ratio
@@ -142,7 +165,7 @@ def aggregate(table, seeds):
     return out
 
 
-def md_table(agg, lat=None, order=("M0", "M1", "M2", "ideal_pred", "M3", "M4", "M5a", "M5b", "M6", "M5c")):
+def md_table(agg, lat=None, order=("M0", "M1", "M2", "ideal_pred", "LP", "LPH", "M3", "M4", "M5a", "M5b", "M6", "M5c")):
     lam_nm = MAIN.lam0 * 1e9
     rows = ["| ID | Phase RMS (rad / nm) | Strehl | C_right | C_left | SNR(1e-4) | SNR(3e-5) | SNR(1e-5) | Inference (ms) |",
             "|:--|--:|--:|--:|--:|--:|--:|--:|--:|"]

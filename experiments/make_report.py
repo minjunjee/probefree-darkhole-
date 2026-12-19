@@ -13,8 +13,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES, REP = os.path.join(ROOT, "results"), os.path.join(ROOT, "reports")
-ORDER = ["M0", "M1", "M2", "ideal_pred", "M3", "M4", "M5a", "M5b", "M6", "M5c"]
+ORDER = ["M0", "M1", "M2", "ideal_pred", "LP", "LPH", "M3", "M4", "M5a", "M5b", "M6", "M5c"]
 NAME = {"M0": "M0 보정 없음", "M1": "M1 적분 제어기", "M2": "M2 위상 오라클 (지연 0)", "ideal_pred": "참고: 이상적 위상 예측기",
+        "LP": "비교: LP 선형 예측 (AI 없음, 위상만)", "LPH": "비교: LPH 선형 예측 + 반평면 (AI 없음)",
         "M3": "M3 AI-위상 MSE", "M4": "M4 AI-전방향 DH", "M5a": "M5a AI-반평면 (동공 밝기)",
         "M5b": "**M5b AI-반평면 (초점면, 제안)**", "M6": "M6 AI-반평면 (기울기만)",
         "M5c": "보너스 M5c: 2단계 초점면 전용 (1단계 = M3)"}
@@ -56,6 +57,7 @@ def standard_rows(agg, lat):
                    "C_right": a["C_right"], "C_left": a["C_left"], "C_right_throughput_normalised": a.get("C_right_norm"),
                    "exoplanet_snr_1e-4": a.get("snr_1e-04"), "exoplanet_snr_3e-5": a.get("snr_3e-05"),
                    "exoplanet_snr_1e-5": a.get("snr_1e-05"), "detect_frac_snr5_3e-5": a.get("det5_3e-05"),
+                   "detect_frac_snr5_1e-5": a.get("det5_1e-05"), "false_alarm_frac_snr5_no_planet": a.get("false_alarm_snr5"),
                    "inference_ms": lat.get(n), "n_seeds": a.get("n_seeds", 1)}
         for k in ("C_right", "C_left", "phase_rms_rad", "snr_1e-04", "snr_3e-05"):
             if k + "_seedstd" in a:
@@ -75,7 +77,7 @@ def md_table(agg, lat):
     return "\n".join(out)
 
 
-def sweep_table(sw, group, models=("M1", "M2", "M3", "M4", "M5a", "M5b", "M6"), metric="C_right"):
+def sweep_table(sw, group, models=("M1", "M2", "LP", "LPH", "M3", "M4", "M5a", "M5b", "M6"), metric="C_right"):
     if group not in sw:
         return ""
     keys = list(sw[group])
@@ -90,7 +92,7 @@ def sweep_table(sw, group, models=("M1", "M2", "M3", "M4", "M5a", "M5b", "M6"), 
 def ratios(agg):
     r = {}
     if "M5b" in agg:
-        for other in ("M1", "M2", "M3", "M4", "M5a", "M6", "ideal_pred"):
+        for other in ("M1", "M2", "M3", "M4", "M5a", "M6", "ideal_pred", "LP", "LPH"):
             if other in agg:
                 r[f"C_right_{other}_over_M5b"] = agg[other]["C_right"] / agg["M5b"]["C_right"]
         r["M5b_left_over_right"] = agg["M5b"]["C_left"] / agg["M5b"]["C_right"]

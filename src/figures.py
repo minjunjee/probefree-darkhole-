@@ -27,11 +27,11 @@ plt.rcParams.update({"axes.unicode_minus": False, "font.size": 9, "axes.edgecolo
                      "legend.frameon": False, "savefig.dpi": 300, "figure.dpi": 110})
 # fixed entity -> colour (validated categorical order), marker = secondary encoding
 COL = {"M5b": "#257de0", "M2": "#f47230", "M5a": "#00b894", "M6": "#f2a600", "M4": "#ee7fac", "M3": "#008a17",
-       "M1": "#6a4ce2", "M0": "#666666", "ideal_pred": "#9c9c9c"}
-MRK = {"M5b": "o", "M2": "s", "M5a": "^", "M6": "D", "M4": "v", "M3": "P", "M1": "X", "M0": "o", "ideal_pred": "x"}
+       "M1": "#6a4ce2", "M0": "#666666", "ideal_pred": "#9c9c9c", "LPH": "#191919"}     # LPH: non-AI reference, ink
+MRK = {"M5b": "o", "M2": "s", "M5a": "^", "M6": "D", "M4": "v", "M3": "P", "M1": "X", "M0": "o", "ideal_pred": "x", "LPH": "*"}
 LAB = {"M0": "M0 보정 없음", "M1": "M1 적분 제어기", "M2": "M2 위상 오라클(지연 0)", "M3": "M3 AI-위상", "M4": "M4 AI-전방향 DH",
        "M5a": "M5a AI-반평면(동공 밝기)", "M5b": "M5b AI-반평면(초점면·제안)", "M6": "M6 AI-반평면(기울기만)",
-       "ideal_pred": "이상적 위상 예측기(인과)"}
+       "ideal_pred": "이상적 위상 예측기(인과)", "LPH": "LPH 선형 예측+반평면(AI 없음)"}
 ORDER = ["M1", "M2", "M3", "M4", "M5a", "M5b", "M6"]
 SEQ = LinearSegmentedColormap.from_list("seq", ["#eef5fe", "#cce3fd", "#84b9f3", "#338ced", "#1757ac", "#0e3d7e"])
 IMG = LinearSegmentedColormap.from_list("img", ["#0b0b0b", "#0e3d7e", "#1757ac", "#338ced", "#84b9f3", "#eef5fe"])
@@ -311,11 +311,14 @@ def fig4(name="main_seeds012"):
     fig, axs = plt.subplots(2, 2, figsize=(11.5, 8.4))
     ax = axs[0, 0]
     lam_nm = d["cfg"]["lam0"] * 1e9
-    for m in ORDER:
+    order = (ORDER[:2] + ["LPH"] + ORDER[2:]) if "LPH" in agg else ORDER      # classical linear reference next to M2
+    for m in order:
         a = agg[m]
         ax.errorbar(a["phase_rms_rad"] * lam_nm / (2 * np.pi), a["C_right"], yerr=a.get("C_right_seedstd", 0), fmt=MRK[m], color=COL[m],
-                    ms=9, mec="white", mew=0.9, capsize=2)
-        dxy, ha = {"M5b": ((-9, 5), "right"), "M5a": ((10, -3), "left")}.get(m, ((7, 5), "left"))     # keep the two close points' labels apart
+                    ms=12 if m == "LPH" else 9, mec="white", mew=0.9, capsize=2, zorder=4 if m == "LPH" else 3)
+        # keep the labels of the close points apart (M6 and LPH nearly coincide)
+        dxy, ha = {"M5b": ((-9, -4), "right"), "M5a": ((10, -3), "left"), "LPH": ((-9, 7), "right"),
+                   "M6": ((22, 7), "left") if "LPH" in agg else ((7, 5), "left")}.get(m, ((7, 5), "left"))
         ax.annotate(LAB[m], (a["phase_rms_rad"] * lam_nm / (2 * np.pi), a["C_right"]), textcoords="offset points", xytext=dxy, ha=ha, fontsize=8)
     ax.set_yscale("log")
     ax.grid(True)
@@ -323,18 +326,18 @@ def fig4(name="main_seeds012"):
     ax.set_ylabel("우측 반평면 대비 $C_{right}$")
     ax.set_title("(a) 위상 RMS vs 다크홀 대비: 파면이 더 평평하다고 더 어두운 것은 아니다", loc="left")
     ax = axs[0, 1]
-    x = np.arange(len(ORDER))
+    x = np.arange(len(order))
     dx = 0.14
-    for i, m in enumerate(ORDER):
+    for i, m in enumerate(order):
         ax.plot([i - dx, i + dx], [agg[m]["C_right"], agg[m]["C_left"]], color="#c2c2c2", lw=2, zorder=1)
-    ax.plot(x - dx, [agg[m]["C_right"] for m in ORDER], "o", color="#257de0", ms=10, mec="white", mew=1, label="우측(관측) $C_{right}$", zorder=3)
-    ax.plot(x + dx, [agg[m]["C_left"] for m in ORDER], "s", color="#f47230", ms=9, mec="white", mew=1, label="좌측(희생) $C_{left}$", zorder=2)
+    ax.plot(x - dx, [agg[m]["C_right"] for m in order], "o", color="#257de0", ms=10, mec="white", mew=1, label="우측(관측) $C_{right}$", zorder=3)
+    ax.plot(x + dx, [agg[m]["C_left"] for m in order], "s", color="#f47230", ms=9, mec="white", mew=1, label="좌측(희생) $C_{left}$", zorder=2)
     ax.set_yscale("log")
     ax.set_xticks(x)
-    ax.set_xticklabels(ORDER)
-    ax.set_xlim(-0.6, len(ORDER) - 0.4)
+    ax.set_xticklabels(["LPH\n(AI 없음)" if m == "LPH" else m for m in order])
+    ax.set_xlim(-0.6, len(order) - 0.4)
     ax.grid(axis="y")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=2, frameon=False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, frameon=False)
     ax.set_ylabel("평균 대비")
     ax.set_title("(b) 좌/우 반평면 비대칭: 왼쪽을 희생해 오른쪽을 어둡게", loc="left")
     ax = axs[1, 0]
@@ -342,6 +345,9 @@ def fig4(name="main_seeds012"):
     if os.path.exists(sw_path):
         sw = J("sweeps.json")
         groups, vals = [], []
+        if "LPH" in sw.get("ncpa_nm", {}).get("0", {}):          # classical linear controller: the WFS cannot see NCPA
+            groups.append("LPH\n(AI 없음)")
+            vals.append((sw["ncpa_nm"]["0"]["LPH"]["C_right"], sw["ncpa_nm"]["25"]["LPH"]["C_right"], "LPH"))
         for src, tag in (("ncpa_nm", "NCPA 미학습"), ("ncpa_nm_finetuned", "NCPA 학습")):
             if src in sw:
                 for m in ("M5a", "M5b"):
@@ -366,7 +372,7 @@ def fig4(name="main_seeds012"):
         ax.grid(axis="y")
         ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, frameon=False)
     ax.set_ylabel("$C_{right}$")
-    ax.set_title("(c) 비공통경로수차(NCPA): 동공 밝기(M5a) vs 초점면(M5b)", loc="left")
+    ax.set_title("(c) 비공통경로수차(NCPA): 파면센서만 보는 LPH·M5a vs 카메라를 보는 M5b", loc="left")
     ax = axs[1, 1]
     r = np.arange(2, 15) + 0.5
     pr = d["per_run"]
