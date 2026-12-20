@@ -99,6 +99,75 @@ def ratios(agg):
     return r
 
 
+BOIL_SETS = [("smooth", "main_smooth_seeds012.json", "_smooth", "measured law, smooth start (common.MEASURED_SMOOTH)", "실측 감쇠, 매끄러운 시작"),
+             ("kink", "main_boil_seeds012.json", "_boil", "measured law (common.MEASURED)", "실측 감쇠, 꺾인 시작")]
+
+
+def measured_boiling(agg_main, lat):
+    """The main test repeated with the decay of single layers measured on sky (Guesalaga et al. 2014), in two versions.
+
+    The measurement fixes the correlation for time lags of 0.1 s and longer, not within the 2-ms loop delay:
+      kink   (common.MEASURED, `python -m src.evaluate main --boil`): AR(1), the paper's straight line down to zero lag;
+      smooth (common.MEASURED_SMOOTH, `... --boil smooth`): same correlation after 0.1 s, flat at zero lag.
+    Classical controllers are the same code (M1 re-tuned on validation episodes). Networks: as trained on MAIN, and after a
+    900-step fine-tune on that atmosphere where such checkpoints exist (`*_boil`, `*_smooth`)."""
+    chk = J("boiling_check.json") or {}
+    sets = {}
+    for key, fn, tag, chk_key, label in BOIL_SETS:
+        d = J(fn)
+        if d is None:
+            continue
+        agg = d["agg"]
+        tuned = {n: agg[n + tag] for n in ORDER if n + tag in agg}
+        best = {**{n: agg[n] for n in ORDER if n in agg}, **tuned}        # fine-tuned networks where they exist
+        r = {}
+        for ref in ("M5b", "M5a"):
+            for other in ("M1", "M2", "ideal_pred", "LP", "LPH", "M3", "M4", "M5a", "M6"):
+                if other in best and other != ref:
+                    r[f"C_right_{other}_over_{ref}"] = best[other]["C_right"] / best[ref]["C_right"]
+        sets[key] = {"label": label, "agg": agg, "best": best, "tuned": tuned, "ratios": r, "n": d["n_episodes"], "frames": d["frames_scored"],
+                     "floor": (chk.get("delay_floor_test_episodes") or {}).get(chk_key),
+                     "new": (chk.get("new_and_unpredictable_fraction_after_2_frames") or {}).get(chk_key)}
+    if not sets:
+        return None
+    pct = lambda v: f"{100 * v:.1f} %" if v >= 1e-2 else (f"{100 * v:.2g} %" if v >= 1e-4 else f"{100 * v:.1g} %")
+    sci = lambda v: (lambda ex: f"{v / 10 ** ex:.2f}e{ex}")(math.floor(math.log10(v)))
+    cell = lambda a, bold=False: (lambda c: f"{'**' + c + '**' if bold else c} ({a['snr_3e-05']:.1f})")(sci(a["C_right"]))
+    keys = list(sets)
+    whole = chk.get("new_and_unpredictable_fraction_after_2_frames_whole_atmosphere") or {}
+    wtag = {"smooth": BOIL_SETS[0][3], "kink": BOIL_SETS[1][3]}
+    out = ["| C_right (괄호: 3e-5 행성의 SNR) | 메인 조건 | " + " | ".join(sets[k]["label"] for k in keys) + " |", "|:--|--:|" + "--:|" * len(keys)]
+    if whole:
+        out.append("| 2 ms 사이에 새로 생겨 예측할 수 없는 난류의 몫 | " + pct(whole["MAIN of this project"]) + " | " + " | ".join(pct(whole[wtag[k]]) for k in keys) + " |")
+    for n in [k for k in ORDER if k not in ("M0", "M5c")]:
+        out.append(f"| {NAME[n]} | {cell(agg_main[n], n == 'M5b')} | " + " | ".join(cell(sets[k]["best"][n], n == "M5b") for k in keys) + " |")
+    fl = "exact_prediction_phase_plus_half_plane"
+    main_floor = (chk.get("delay_floor_test_episodes") or {}).get("MAIN of this project")
+    if main_floor and all(sets[k]["floor"] for k in keys):
+        out.append(f"| 참고: 정답을 아는 반평면 예측기 (잡음 없음) | {sci(main_floor[fl]['C_right'])} | " + " | ".join(sci(sets[k]['floor'][fl]['C_right']) for k in keys) + " |")
+    table = "\n".join(out)
+    ft = ["| | " + " | ".join(f"{sets[k]['label']}: 미세조정 전 → 후" for k in keys) + " |", "|:--|" + "--:|" * len(keys)]
+    for n in ("M3", "M4", "M5a", "M5b", "M6"):
+        row = []
+        for k in keys:
+            a, t = sets[k]["agg"].get(n), sets[k]["tuned"].get(n)
+            row.append(f"{sci(a['C_right'])} → {pm(t, 'C_right', '{:.2e}')}" if t else f"{sci(a['C_right'])} (미세조정 안 함)")
+        ft.append(f"| {NAME[n]} | " + " | ".join(row) + " |")
+    det = ["| 3e-5 행성 검출률 (SNR > 5) | 메인 조건 | " + " | ".join(sets[k]["label"] for k in keys) + " |", "|:--|--:|" + "--:|" * len(keys)]
+    for n in ("M1", "M2", "ideal_pred", "LPH", "M5a", "M5b"):
+        det.append(f"| {NAME[n]} | {100 * agg_main[n]['det5_3e-05']:.0f} % | " + " | ".join(f"{100 * sets[k]['best'][n]['det5_3e-05']:.0f} %" for k in keys) + " |")
+    return {"what": measured_boiling.__doc__.split("\n")[0], "boil_rate_per_s": "0.365 + 0.157 * wind speed [m/s]  (Guesalaga et al. 2014)",
+            "short_lag_models": chk.get("short_lag_models"),
+            "new_and_unpredictable_fraction_after_2_frames": chk.get("new_and_unpredictable_fraction_after_2_frames"),
+            "new_and_unpredictable_fraction_after_2_frames_whole_atmosphere": whole,
+            "decay_rate_per_s_of_each_setting": chk.get("decay_rate_per_s_of_each_setting"),
+            "settings": {k: {"label": v["label"], "n_test_episodes": v["n"], "frames_scored": v["frames"],
+                             "fine_tuned_networks": sorted(v["tuned"]), "metrics": standard_rows(v["best"], lat),
+                             "metrics_networks_as_trained_on_main": standard_rows({n: v["agg"][n] for n in v["tuned"]}, lat),
+                             "ratios": v["ratios"], "delay_floor_test_episodes": v["floor"]} for k, v in sets.items()},
+            "markdown_table": table, "markdown_finetune": "\n".join(ft), "markdown_detection": "\n".join(det)}
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "summary"
     os.makedirs(REP, exist_ok=True)
@@ -118,6 +187,14 @@ def main():
                                          for m, a in v.items()} for k, v in grp.items()} for g, grp in sw.items()}
         for g in sw:
             print(sweep_table(sw, g), "\n")
+    mb = measured_boiling(agg, lat) if mode != "cp2" else None
+    if mb:
+        out["measured_boiling"] = mb
+        print(mb["markdown_table"], "\n")
+        print(mb["markdown_finetune"], "\n")
+        print(mb["markdown_detection"], "\n")
+        for k, v in mb["settings"].items():
+            print(k, {kk: round(vv, 2) for kk, vv in v["ratios"].items()}, "\n")
     if mode == "summary":
         e0, ut = J("exp0.json"), J("ut_results.json")
         out = {"title": "Probe-free predictive complex-field control for a single-DM half-plane dark hole",

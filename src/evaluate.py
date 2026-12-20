@@ -2,6 +2,8 @@
 
     python -m src.evaluate main  --seeds 0 1 2
     python -m src.evaluate sweeps --seeds 0 1 2
+    python -m src.evaluate main  --seeds 0 1 2 --boil      # same test, boiling as measured on sky (common.MEASURED)
+    python -m src.evaluate main  --seeds 0 1 2 --boil smooth   # ... same decay after 0.1 s, smooth at short time lags
     python -m src.evaluate latency
 """
 from __future__ import annotations
@@ -15,7 +17,7 @@ import time
 import torch
 
 from .baselines import Integrator, LinearPredictive, NoAO, PhaseOracle
-from .common import MAIN, ROOT, SEED_TEST, SPEC_ALPHA, WARM, run_handover, setup, tune_m1
+from .common import MAIN, MEASURED, MEASURED_SMOOTH, ROOT, SEED_TEST, SPEC_ALPHA, WARM, run_handover, setup, tune_m1
 from .loop import generate_episode, rollout, summarize
 from .model import Controller2D, NeuralController, TwoStage, VARIANTS
 
@@ -228,11 +230,16 @@ def main():
     ap.add_argument("--out", default="")
     ap.add_argument("--sweep_b", type=int, default=24, help="episodes per sweep point")
     ap.add_argument("--only", default="", help="comma-separated sweep groups to run (default: all)")
+    ap.add_argument("--boil", nargs="?", const="ar1", default="", choices=["ar1", "smooth"],
+                    help="main mode: boiling as measured on sky instead of MAIN (ar1: decay with a kink at zero lag, "
+                         "smooth: same correlation after 0.1 s but a smooth start)")
     args = ap.parse_args()
     dev = "cuda"
-    cfg = MAIN
+    boil = args.boil if args.mode == "main" else ""
+    cfg = {"": MAIN, "ar1": MEASURED, "smooth": MEASURED_SMOOTH}[boil]
     o, R, Pm = setup(cfg, dev)
-    gain, leak = tune_m1(cfg, o, R)
+    m1_tag = {"": "main_wide", "ar1": "measured_boiling", "smooth": "measured_boiling_smooth"}[boil]
+    gain, leak = tune_m1(cfg, o, R, tag=m1_tag)                    # M1 re-tuned per atmosphere
     os.makedirs(os.path.join(ROOT, "results"), exist_ok=True)
 
     if args.mode == "latency":
@@ -257,6 +264,8 @@ def main():
         T = WARM + BURN + 200
         ep = generate_episode(cfg, o, args.episodes, T, seed=SEED_TEST)
         cs = controllers(o, R, Pm, gain, leak, args.seeds, ai=AI + ["M5c"])     # M5c (bonus) only if it was trained
+        if boil:                # + the networks fine-tuned on this boiling, if any (those above are the MAIN-trained ones)
+            cs.update(controllers(o, R, Pm, gain, leak, args.seeds, tag={"ar1": "_boil", "smooth": "_smooth"}[boil], extra=False))
         ep_p = generate_episode(cfg, o, args.episodes, T, seed=SEED_TEST, predict=True)
         tab = evaluate_set(o, R, Pm, gain, leak, ep_p, cs)
         imgs = {k: v.pop("_img") for k, v in tab.items()}
@@ -268,7 +277,7 @@ def main():
                    if isinstance(v, dict) and "cuda_graph" in v}
         md = md_table(agg, lat)
         print(md)
-        name = args.out or f"main_seeds{''.join(map(str, args.seeds))}"
+        name = args.out or f"main{ {'': '', 'ar1': '_boil', 'smooth': '_smooth'}[boil] }_seeds{''.join(map(str, args.seeds))}"
         json.dump({"per_run": strip(tab), "agg": agg, "markdown": md, "n_episodes": args.episodes,
                    "frames_scored": 200, "cfg": {k: (list(v) if isinstance(v, tuple) else v) for k, v in cfg.__dict__.items()}},
                   open(os.path.join(ROOT, "results", name + ".json"), "w"), indent=1)

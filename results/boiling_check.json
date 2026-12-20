@@ -1,0 +1,370 @@
+{
+ "what": "How fast does a turbulence layer \"boil\" in this simulator, compared with what was measured on sky?",
+ "literature": [
+  {
+   "source": "Guesalaga et al. 2014 (arXiv:1402.6934), Gemini South GeMS",
+   "measured": "decay of the slope cross-correlation peak of single tracked layers (74 layers, 0-24 m/s)",
+   "value": "rate = 0.365 /s + 0.157 /m * wind speed; 0.32 /s (dome), 1.33 /s (8.8 m/s), 1.66 /s (10 m/s), 3.26 /s (21.3 m/s); all layers below 5 /s",
+   "short_lags": "the decay rate is 'more reliably obtained beyond t = 0.1 s'; the value at the 2-frame delay (97.5-99.5 % after about 5 ms) is the straight-line fit extended to short lags, not a separate measurement",
+   "read": "full text"
+  },
+  {
+   "source": "Widmann, Pott & Velasco 2017 (P-REx, arXiv:1712.07716), LBT FLAO, one wavefront sensor",
+   "measured": "decay of the correlation peak of the whole atmosphere (boiling and layers moving in different directions together)",
+   "value": "peak at 90 % of its initial value after about 16 ms (mean of all data sets), i.e. about 6 /s; quotes 25 ms (about 4 /s) for Schoeck & Spillar 2000",
+   "read": "full text"
+  },
+  {
+   "source": "Schoeck & Spillar 2000, JOSA A 17, 1650; Saint-Jacques & Baldwin 2000, Proc. SPIE 4006, 951",
+   "measured": "whole-atmosphere frozen-flow validity",
+   "value": "frozen flow explains 80 % of the evolution for about 20 ms; coherence peak down to 30 % after 100 ms",
+   "read": "not read directly: as quoted by Widmann et al. 2017"
+  },
+  {
+   "source": "Poyneer & Veran 2008, Proc. SPIE 7015 (Gemini North Altair, 1 kHz)",
+   "measured": "share of the controllable phase power that sits in identifiable frozen-flow layers",
+   "value": "median 30 % (most observations 20-60 %); layers detected 94 % of the time; layers modelled as AR(1) with |alpha| = 0.99 per 1-ms frame (an assumed value, not a fit)",
+   "short_lags": "the example fit also needs a broad component with alpha = 0.8 ('seen in Altair data on some occasions', 23.5 % of the power in that fit): part of the phase can change within a few ms",
+   "read": "full text"
+  }
+ ],
+ "measured_law": {
+  "rate_per_s": "0.365 + 0.157 * wind speed [m/s]",
+  "source": "Guesalaga et al. 2014 (arXiv:1402.6934), Gemini South GeMS"
+ },
+ "decay_rate_per_s_of_each_setting": {
+  "measured law": {
+   "ground layer, 5-10 m/s": [
+    1.15,
+    1.935
+   ],
+   "jet stream, 20-35 m/s": [
+    3.505,
+    5.86
+   ]
+  },
+  "MAIN of this project": {
+   "ground layer": 1.0005003335835343,
+   "jet stream": 0.10000500033334732
+  },
+  "original design value": {
+   "ground layer": 10.05033585350145,
+   "jet stream": 1.0005003335835343
+  }
+ },
+ "short_lag_models": {
+  "measured law (common.MEASURED)": "AR(1): correlation exp(-rate * lag), kink at zero lag (the paper's straight line)",
+  "measured law, smooth start (common.MEASURED_SMOOTH)": "critically damped AR(2): correlation (1 + lag/t0) exp(-lag/t0), flat at zero lag; t0 set so that the correlation after 0.1 s is the same as for the AR(1)",
+  "note": "the papers read fix the decay for lags of 0.1 s and longer; which shape holds within the 2-ms delay was not measured in any of them"
+ },
+ "new_and_unpredictable_fraction_after_2_frames": {
+  "measured law (common.MEASURED)": {
+   "ground layer, 8.8 m/s": 0.0069620518425056455,
+   "layer at 3-5 km, 10.0 m/s": 0.007710123331496788,
+   "jet stream at 12 km, 21.3 m/s": 0.014726882899658511
+  },
+  "measured law, smooth start (common.MEASURED_SMOOTH)": {
+   "ground layer, 8.8 m/s": 7.059109191524233e-06,
+   "layer at 3-5 km, 10.0 m/s": 8.4511707753396e-06,
+   "jet stream at 12 km, 21.3 m/s": 2.730419237660373e-05
+  },
+  "MAIN of this project": {
+   "ground layer, 8.8 m/s": 0.003994003998999962,
+   "layer at 3-5 km, 10.0 m/s": 0.003994003998999962,
+   "jet stream at 12 km, 21.3 m/s": 0.00039994000399989904
+  },
+  "original design value": {
+   "ground layer, 8.8 m/s": 0.039403990000000055,
+   "layer at 3-5 km, 10.0 m/s": 0.039403990000000055,
+   "jet stream at 12 km, 21.3 m/s": 0.003994003998999962
+  }
+ },
+ "new_and_unpredictable_fraction_after_2_frames_whole_atmosphere": {
+  "measured law (common.MEASURED)": 0.010491091456568676,
+  "measured law, smooth start (common.MEASURED_SMOOTH)": 1.877676097855174e-05,
+  "MAIN of this project": 0.00273608160074994,
+  "original design value": 0.027010494899650024
+ },
+ "simulator_measurement": {
+  "ground layer, 8.8 m/s": {
+   "paper": {
+    "fitted_decay_per_s_of_this_layer": 1.33,
+    "law_per_s": 1.7466000000000002,
+    "peak_at_100ms_this_layer": 0.867,
+    "peak_at_100ms_law": 0.82534
+   },
+   "measured law (common.MEASURED)": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.9965,
+     "5": 0.9911,
+     "10": 0.9823,
+     "20": 0.9642,
+     "50": 0.9141,
+     "100": 0.8393,
+     "150": 0.7732,
+     "200": 0.7106,
+     "250": 0.6498,
+     "300": 0.5994,
+     "400": 0.4934
+    },
+    "rate_per_s_from_100ms": 1.7516326127191966
+   },
+   "measured law, smooth start (common.MEASURED_SMOOTH)": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.9998,
+     "5": 0.9992,
+     "10": 0.997,
+     "20": 0.989,
+     "50": 0.9474,
+     "100": 0.8399,
+     "150": 0.7125,
+     "200": 0.5769,
+     "250": 0.461,
+     "300": 0.3644,
+     "400": 0.2174
+    },
+    "rate_per_s_from_100ms": 1.7450663679938232
+   },
+   "MAIN of this project": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.998,
+     "5": 0.9948,
+     "10": 0.9899,
+     "20": 0.9792,
+     "50": 0.9504,
+     "100": 0.907,
+     "150": 0.8671,
+     "200": 0.8275,
+     "250": 0.7868,
+     "300": 0.7531,
+     "400": 0.6757
+    },
+    "rate_per_s_from_100ms": 0.9762690651708059
+   },
+   "original design value": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.9797,
+     "5": 0.9509,
+     "10": 0.904,
+     "20": 0.8164,
+     "50": 0.5989,
+     "100": 0.3566,
+     "150": 0.2159,
+     "200": 0.132,
+     "250": 0.0799,
+     "300": 0.043,
+     "400": -0.0073
+    },
+    "rate_per_s_from_100ms": 10.3100688354554
+   }
+  },
+  "layer at 3-5 km, 10.0 m/s": {
+   "paper": {
+    "fitted_decay_per_s_of_this_layer": 1.66,
+    "law_per_s": 1.935,
+    "peak_at_100ms_this_layer": 0.834,
+    "peak_at_100ms_law": 0.8065
+   },
+   "measured law (common.MEASURED)": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.996,
+     "5": 0.9902,
+     "10": 0.9802,
+     "20": 0.9601,
+     "50": 0.9051,
+     "100": 0.8227,
+     "150": 0.7509,
+     "200": 0.684,
+     "250": 0.6169,
+     "300": 0.5641,
+     "400": 0.4589
+    },
+    "rate_per_s_from_100ms": 1.9520940052861853
+   },
+   "measured law, smooth start (common.MEASURED_SMOOTH)": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.9998,
+     "5": 0.9991,
+     "10": 0.9965,
+     "20": 0.9874,
+     "50": 0.9417,
+     "100": 0.8224,
+     "150": 0.686,
+     "200": 0.5526,
+     "250": 0.4318,
+     "300": 0.3359,
+     "400": 0.1914
+    },
+    "rate_per_s_from_100ms": 1.9555498843742058
+   },
+   "MAIN of this project": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.9979,
+     "5": 0.9948,
+     "10": 0.9897,
+     "20": 0.9788,
+     "50": 0.9501,
+     "100": 0.9063,
+     "150": 0.8665,
+     "200": 0.8272,
+     "250": 0.7849,
+     "300": 0.7527,
+     "400": 0.6791
+    },
+    "rate_per_s_from_100ms": 0.9835909871133933
+   },
+   "original design value": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.9797,
+     "5": 0.951,
+     "10": 0.904,
+     "20": 0.8166,
+     "50": 0.5998,
+     "100": 0.3573,
+     "150": 0.2158,
+     "200": 0.1319,
+     "250": 0.0745,
+     "300": 0.036,
+     "400": 0.0005
+    },
+    "rate_per_s_from_100ms": 10.291294370003278
+   }
+  },
+  "jet stream at 12 km, 21.3 m/s": {
+   "paper": {
+    "fitted_decay_per_s_of_this_layer": 3.26,
+    "law_per_s": 3.7091000000000003,
+    "peak_at_100ms_this_layer": 0.6739999999999999,
+    "peak_at_100ms_law": 0.6290899999999999
+   },
+   "measured law (common.MEASURED)": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.9917,
+     "5": 0.9816,
+     "10": 0.9612,
+     "20": 0.9259,
+     "50": 0.8273,
+     "100": 0.6856,
+     "150": 0.5715,
+     "200": 0.4667,
+     "250": 0.3949,
+     "300": 0.3421
+    },
+    "rate_per_s_from_100ms": 3.77508937858693
+   },
+   "measured law, smooth start (common.MEASURED_SMOOTH)": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.9997,
+     "5": 0.9984,
+     "10": 0.9936,
+     "20": 0.9777,
+     "50": 0.8916,
+     "100": 0.6939,
+     "150": 0.5002,
+     "200": 0.3398,
+     "250": 0.2391,
+     "300": 0.1685
+    },
+    "rate_per_s_from_100ms": 3.653904020452381
+   },
+   "MAIN of this project": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.9998,
+     "5": 0.9993,
+     "10": 0.9986,
+     "20": 0.998,
+     "50": 0.9951,
+     "100": 0.9892,
+     "150": 0.983,
+     "200": 0.9759,
+     "250": 0.9715,
+     "300": 0.9699
+    },
+    "rate_per_s_from_100ms": 0.10815832690873006
+   },
+   "original design value": {
+    "peak_vs_frozen_at_lag_ms": {
+     "0": 1.0,
+     "2": 0.9976,
+     "5": 0.9947,
+     "10": 0.9884,
+     "20": 0.9789,
+     "50": 0.9495,
+     "100": 0.8992,
+     "150": 0.852,
+     "200": 0.8003,
+     "250": 0.7608,
+     "300": 0.73
+    },
+    "rate_per_s_from_100ms": 1.0621576863464994
+   }
+  }
+ },
+ "delay_floor_test_episodes": {
+  "measured law (common.MEASURED)": {
+   "zero_delay_phase_only": {
+    "C_right": 8.25696588435676e-06,
+    "C_left": 8.23654954729136e-06
+   },
+   "exact_prediction_phase_only": {
+    "C_right": 1.917180088639725e-05,
+    "C_left": 1.9139542928314768e-05
+   },
+   "zero_delay_phase_plus_half_plane": {
+    "C_right": 1.4759609712200472e-06,
+    "C_left": 2.1144147467566654e-05
+   },
+   "exact_prediction_phase_plus_half_plane": {
+    "C_right": 1.239027096744394e-05,
+    "C_left": 3.3433258067816496e-05
+   }
+  },
+  "measured law, smooth start (common.MEASURED_SMOOTH)": {
+   "zero_delay_phase_only": {
+    "C_right": 8.263461495516822e-06,
+    "C_left": 8.230506864492781e-06
+   },
+   "exact_prediction_phase_only": {
+    "C_right": 8.282169801532291e-06,
+    "C_left": 8.250764949480072e-06
+   },
+   "zero_delay_phase_plus_half_plane": {
+    "C_right": 1.4463973911915673e-06,
+    "C_left": 2.1209954866208136e-05
+   },
+   "exact_prediction_phase_plus_half_plane": {
+    "C_right": 1.2918480933876708e-06,
+    "C_left": 2.294934711244423e-05
+   }
+  },
+  "MAIN of this project": {
+   "zero_delay_phase_only": {
+    "C_right": 8.16469491837779e-06,
+    "C_left": 8.186228114936966e-06
+   },
+   "exact_prediction_phase_only": {
+    "C_right": 1.0923629815806635e-05,
+    "C_left": 1.0936542821582407e-05
+   },
+   "zero_delay_phase_plus_half_plane": {
+    "C_right": 1.4103885632721358e-06,
+    "C_left": 2.1115225536050275e-05
+   },
+   "exact_prediction_phase_plus_half_plane": {
+    "C_right": 4.0019644984568e-06,
+    "C_left": 2.5555014872225e-05
+   }
+  }
+ }
+}

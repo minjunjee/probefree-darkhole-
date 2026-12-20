@@ -1,4 +1,4 @@
-"""KSEF figures (300 DPI PNG + MP4/GIF).   python -m src.figures [1 2 3 4 5 6]"""
+"""KSEF figures (300 DPI PNG + MP4/GIF).   python -m src.figures [1 2 3 4 5 6 7]"""
 from __future__ import annotations
 
 import json
@@ -66,7 +66,7 @@ def save(fig, name):
     for ax in fig.axes:                      # mathtext minus sign needs the DejaVu math font
         if ax.get_xscale() == "log" and not getattr(ax, "_keep_xfmt", False) and not ax.get_xticklabels()[0].get_text().isdigit():
             _fix_log_axis(ax.xaxis, ax.get_xlim())
-        if ax.get_yscale() == "log":
+        if ax.get_yscale() == "log" and not getattr(ax, "_keep_yfmt", False):
             _fix_log_axis(ax.yaxis, ax.get_ylim())
     fig.savefig(os.path.join(FIG, name), dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
@@ -153,7 +153,7 @@ def fig1():
     ax.minorticks_off()
     ax.text(2.15, 12.0, "섬광 지배", fontsize=10, color="#191919")
     ax.text(11.5, 0.062, "예측 불가 잔차 지배", fontsize=10, color="white")
-    ax.text(9.3, 6.2, "경계: 섬광 = 잔차", fontsize=8, color="#191919", rotation=58)
+    ax.text(4.95, 1.45, "경계: 섬광 = 잔차", fontsize=8, color="#191919", rotation=58)
     for D, tag in [(4.0, "D4_1.65um"), (8.0, "D8_1.65um")]:
         for a1, key in [(0.990, f"{tag}_spec_alpha"), (0.997, f"{tag}_alpha_0.997_0.9997"), (0.999, f"{tag}_alpha_0.999_0.9999"),
                         (0.9997, f"{tag}_alpha_0.9997_0.99997")]:
@@ -447,6 +447,101 @@ def fig5():
     save(fig, "fig5_sweeps.png")
 
 
+# ------------------------------------------------------------------ Fig 7 (boiling measured on sky)
+def fig7(name="main_seeds012"):
+    """Measured decay of a turbulence layer, continued to short time lags in two ways, and what each does to the result."""
+    chk = J("boiling_check.json")
+    SM, KI, MA = "measured law, smooth start (common.MEASURED_SMOOTH)", "measured law (common.MEASURED)", "MAIN of this project"
+    runs = {MA: (J(name + ".json")["agg"], ""), SM: (J("main_smooth_seeds012.json")["agg"], "_smooth"), KI: (J("main_boil_seeds012.json")["agg"], "_boil")}
+    ink, mute = "#191919", "#666666"
+    c_sm, c_ki = "#257de0", "#f47230"
+    fig, axs = plt.subplots(1, 2, figsize=(13.4, 4.9), gridspec_kw={"width_ratios": [1.0, 1.3]})
+
+    # (a) how much a layer has changed after a time lag: the same where it was measured, very different after 2 ms
+    ax = axs[0]
+    speed = 21.3
+    r = 0.365 + 0.157 * speed                                   # measured decay rate of this layer [1/s]
+    lnR = -0.1 * r
+    x = math.sqrt(-2 * lnR)
+    for _ in range(50):
+        x -= (math.log1p(x) - x - lnR) * (1 + x) / (-x)
+    t0 = 0.1 / x
+    t = np.logspace(-3, math.log10(0.3), 200)
+    kink = 1 - np.exp(-r * t)
+    smooth = 1 - (1 + t / t0) * np.exp(-t / t0)
+    ax.axvspan(100, 300, color="#efefef", zorder=0)
+    ax.text(173, 0.0042, "측정된 구간\n(0.1초 이후)", ha="center", va="bottom", fontsize=8.5, color=mute)
+    ax.axvline(2, color=mute, lw=1.0, ls=(0, (1, 2)), zorder=1)
+    ax.text(2.15, 75, "제어 지연 2 ms", ha="left", va="center", fontsize=8.5, color=mute)
+    ax.plot(t * 1e3, 100 * kink, color=c_ki, lw=2.2, zorder=3)
+    ax.plot(t * 1e3, 100 * smooth, color=c_sm, lw=2.2, zorder=3)
+    tm = np.linspace(0.1, 0.27, 20)
+    ax.plot(tm * 1e3, 100 * 3.26 * tm, color=ink, lw=1.4, zorder=4)
+    ax.plot(100, 100 * 3.26 * 0.1, "o", ms=6, mfc=ink, mec="white", mew=0.8, zorder=5)
+    ax.annotate("논문이 잰 12 km 층\n(바람 21.3 m/s)", (100, 32.6), xytext=(-8, 10), textcoords="offset points", ha="right", va="bottom",
+                fontsize=8.5, color=ink)
+    for y, col, mk in ((100 * (1 - math.exp(-r * 2e-3)), c_ki, "o"), (100 * (1 - (1 + 2e-3 / t0) * math.exp(-2e-3 / t0)), c_sm, "D")):
+        ax.plot(2, y, mk, ms=9, mfc=col, mec="white", mew=1.0, zorder=5)
+    ax.text(2.6, 13, "꺾인 시작\n(논문의 직선을 0까지 연장)", ha="left", va="center", fontsize=9, color=ink)
+    ax.text(4.2, 0.058, "매끄러운 시작\n(처음에는 거의 안 변함)", ha="left", va="top", fontsize=9, color=ink)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(1, 300)
+    ax.set_ylim(0.003, 150)
+    ax.set_xticks([1, 2, 10, 100, 300])
+    ax.set_xticklabels(["1", "2", "10", "100", "300"])
+    ax.xaxis.set_minor_formatter(plt.NullFormatter())
+    ax._keep_xfmt = True
+    ax.set_yticks([0.01, 0.1, 1, 10, 100])
+    ax.set_yticklabels(["0.01", "0.1", "1", "10", "100"])
+    ax.yaxis.set_minor_formatter(plt.NullFormatter())
+    ax._keep_yfmt = True
+    ax.grid(True)
+    ax.set_xlabel("시간차 [ms]")
+    ax.set_ylabel("난류 무늬가 달라진 정도 [%]")
+    ax.set_title("(a) 측정에 맞춘 두 모델: 0.1초 뒤는 같고, 2 ms 뒤는 30배 다르다", loc="left")
+
+    # (b) contrast against the share of the turbulence that is new (unpredictable) after the 2-frame delay
+    ax = axs[1]
+    new = chk["new_and_unpredictable_fraction_after_2_frames_whole_atmosphere"]
+    cols = [(SM, "매끄러운 시작\n(실측 감쇠)"), (MA, "이 연구의\n메인 조건"), (KI, "꺾인 시작\n(실측 감쇠)")]
+    xs = [100 * new[k] for k, _ in cols]
+    items = ["M1", "ideal_pred", "LPH", "M5a", "M5b"]
+    mrk = {**MRK, "ideal_pred": "d"}
+    val = {m: [runs[k][0].get(m + runs[k][1], runs[k][0][m])["C_right"] for k, _ in cols] for m in items}
+    for m in items:
+        ax.plot(xs, val[m], "-", color=COL[m], lw=1.8 if m in ("M5b", "M5a") else 1.3, zorder=2)
+        ax.plot(xs, val[m], mrk[m], ms=12 if mrk[m] == "*" else 8, mfc=COL[m], mec="white", mew=0.9, ls="none", zorder=3 if m != "M5b" else 4)
+    m2 = runs[MA][0]["M2"]["C_right"]
+    ax.axhline(m2, color=ink, lw=1.4, ls=(0, (4, 2)), zorder=1)
+    ax.text(8.3, m2 / 1.08, "M2 완벽한 위상 보정\n(지연 0, 도달 불가)", ha="right", va="top", fontsize=8.5, color=ink)
+    for xx, (_, lab) in zip(xs, cols):
+        ax.axvline(xx, color="#d9d9d9", lw=0.8, zorder=0)
+        ax.text(xx, 1.45e-4, lab, ha="center", va="top", fontsize=8.5, color=mute, bbox=dict(fc="white", ec="none", pad=1.5))
+    right = _spread([val[m][2] for m in items], 1.24)
+    names = {"M1": "M1 현재 방식", "ideal_pred": "이상적 위상 예측기", "LPH": "LPH (AI 없음)", "M5a": "M5a", "M5b": "M5b (제안)"}
+    for m, yy in zip(items, right):
+        ax.plot([xs[2] * 1.12, xs[2] * 1.45], [val[m][2], yy], "-", color=COL[m], lw=0.9, zorder=1)       # leader to the label
+        ax.text(xs[2] * 1.52, yy, names[m], ha="left", va="center", fontsize=8.5, color=ink)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(6e-4, 9)
+    ax.set_ylim(8e-7, 1.6e-4)
+    ax.set_xticks([1e-3, 1e-2, 1e-1, 1])
+    ax.set_xticklabels(["0.001", "0.01", "0.1", "1"])
+    ax.xaxis.set_minor_formatter(plt.NullFormatter())
+    ax._keep_xfmt = True
+    ax.grid(True)
+    ax.set_xlabel("2 ms 사이에 새로 생겨서 예측할 수 없는 난류의 몫 [%]")
+    ax.set_ylabel("우측 반평면 대비 $C_{right}$  (낮을수록 좋음)")
+    ax.set_title("(b) 같은 시험을 세 가지 대기에서: 새 난류가 약 0.5 %를 넘으면 M2를 못 넘는다", loc="left")
+    fig.suptitle("Fig 7. 실측은 0.1초 이후만 정해 준다: 그 앞 2 ms를 어떻게 잇느냐에 따라 결론이 갈린다", x=0.02, ha="left", fontsize=12.5)
+    fig.text(0.02, 0.005, "실측: Guesalaga 외 2014 (Gemini South, 추적한 층 74개).  (b)의 AI 모델은 각 대기에서 미세조정한 값, 메인 조건은 원래 학습 그대로.",
+             fontsize=8, color=mute)
+    fig.tight_layout(rect=(0, 0.03, 1, 0.95))
+    save(fig, "fig7_measured_boiling.png")
+
+
 # ------------------------------------------------------------------ Fig 6 (movie)
 def fig6(seed=0, planet_contrast=3e-5, n=200):
     """200 ms of closed loop at 1 kHz: accumulating exposure (planet injected) + instantaneous right-side contrast."""
@@ -521,6 +616,6 @@ def fig6(seed=0, planet_contrast=3e-5, n=200):
 
 
 if __name__ == "__main__":
-    which = sys.argv[1:] or ["1", "2", "3", "4", "5", "6"]
+    which = sys.argv[1:] or ["1", "2", "3", "4", "5", "6", "7"]
     for w in which:
-        {"1": fig1, "2": fig2, "3": fig3, "4": fig4, "5": fig5, "6": fig6}[w]()
+        {"1": fig1, "2": fig2, "3": fig3, "4": fig4, "5": fig5, "6": fig6, "7": fig7}[w]()

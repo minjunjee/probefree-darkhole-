@@ -18,6 +18,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #   (With the original alpha = 0.990 / 0.999 no causal controller can reach the zero-delay phase oracle.)
 MAIN = SimConfig(D=4.0, lam0=1.65e-6, alpha1=0.999, alpha2=0.9999, r0_500=0.15, n_phot=1.0e7)
 SPEC_ALPHA = dict(alpha1=0.990, alpha2=0.999)
+# Boiling as measured on sky (added after the literature check, reports/checkpoint4.md section 8): Guesalaga et al. 2014
+# fitted  decay rate = 0.365 /s + 0.157 /m * wind speed  to 74 tracked layers (Gemini South). With the wind ranges of this
+# simulator that is a coherence time of ~0.5-0.9 s for the ground layer (MAIN: 1 s) but only ~0.17-0.29 s for the
+# jet-stream layer (MAIN: 10 s), i.e. MAIN is realistic near the ground and far too "frozen" in the jet stream.
+BOIL_MEASURED = (0.365, 0.157)
+MEASURED = MAIN.with_(boil_rate=BOIL_MEASURED)
+# The measurement fixes the decay at time lags >= 0.1 s, not within the 2-ms loop delay. MEASURED extends it to short lags
+# with a kink (AR(1): about 1 % of the pattern is new and unpredictable after 2 frames); MEASURED_SMOOTH has the same
+# correlation after 0.1 s but a smooth start (critically damped AR(2): almost nothing is new after 2 frames).
+MEASURED_SMOOTH = MEASURED.with_(boil_order=2)
 
 WARM = 20                      # integrator warm-up frames before a learned controller takes over
 HANDOVER = (0.8, 0.99)         # gain / leak of that warm-up integrator (fixed: identical in training and test)

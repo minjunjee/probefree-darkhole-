@@ -13,7 +13,7 @@ import time
 import torch
 
 from .baselines import Integrator
-from .common import HANDOVER, MAIN, ROOT, SEED_VAL, WARM, run_handover, setup
+from .common import HANDOVER, MAIN, MEASURED, MEASURED_SMOOTH, ROOT, SEED_VAL, WARM, run_handover, setup
 from .loop import generate_episode, measure, rollout, summarize
 from .model import Controller2D, NeuralController, TwoStage, VARIANTS
 from .optics import Atmosphere
@@ -106,11 +106,13 @@ def main():
     ap.add_argument("--chunks", type=int, default=3)
     ap.add_argument("--val_every", type=int, default=150)
     ap.add_argument("--kappa", type=float, default=2.0, help="weight of the Strehl (planet throughput) term")
+    ap.add_argument("--boil", nargs="?", const="ar1", default="", choices=["ar1", "smooth"],
+                    help="train on the measured boiling law instead of MAIN (ar1: common.MEASURED, smooth: common.MEASURED_SMOOTH)")
     args = ap.parse_args()
 
     dev = "cuda"
     torch.manual_seed(args.seed)
-    cfg = MAIN
+    cfg = {"": MAIN, "ar1": MEASURED, "smooth": MEASURED_SMOOTH}[args.boil]
     o, R, Pm = setup(cfg, dev)
     gain, leak = HANDOVER
     net = model = Controller2D(o, args.variant, R=R).to(dev)

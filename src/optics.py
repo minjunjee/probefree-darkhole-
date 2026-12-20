@@ -53,6 +53,16 @@ class SimConfig:
     v2: tuple = (20.0, 35.0)      # jet-stream wind speed range [m/s]
     alpha1: float = 0.990         # AR(1) boiling coefficient per frame, ground layer
     alpha2: float = 0.999         # AR(1) boiling coefficient per frame, jet-stream layer
+    # Measured boiling law (overrides alpha1 / alpha2 when set): the correlation of a layer with its own shifted past
+    # decays at  r = boil_rate[0] + boil_rate[1] * |v|  per second  ->  alpha = exp(-r dt) for each episode's wind speed.
+    # Guesalaga et al. 2014 (arXiv:1402.6934; Gemini South GeMS, 74 layers): r = 0.365 /s + 0.157 /m * |v|.
+    boil_rate: tuple | None = None
+    # Shape of the decay at short time lags. 1: AR(1), correlation exp(-r t), which starts with a kink (a fixed fraction of
+    # the pattern is replaced by fresh, unpredictable turbulence every frame). 2: critically damped AR(2), correlation
+    # (1 + t/t0) exp(-t/t0) with t0 chosen so that the correlation after boil_match seconds equals that of the AR(1):
+    # same decay where it was measured (>= 0.1 s), but a smooth, quadratic start, so almost nothing is new within 2 ms.
+    boil_order: int = 1
+    boil_match: float = 0.1
     n_screen: int = 512
     # photons / detector noise
     n_phot: float = 1.0e7         # star photons per frame entering the science channel
@@ -364,6 +374,9 @@ class Atmosphere:
         C_{t+1} = alpha * C_t * exp(-2 pi i f.v dt) + sqrt(1 - alpha^2) * fresh
     (sub-pixel frozen-flow translation + AR(1) boiling). The ground layer (h=0) adds pure phase;
     the jet-stream layer is Fresnel-propagated over h2, which produces scintillation.
+    With cfg.boil_order = 2 the boiling is a critically damped AR(2) in the frame moving with the wind (two states per layer):
+        C_{t+1} = 2 rho S C_t - rho^2 S^2 C_{t-1} + sigma * fresh,   S = exp(-2 pi i f.v dt)
+    whose correlation (1 + t/t0) exp(-t/t0) is flat at zero lag: almost nothing is new within a few frames.
     """
 
     def __init__(self, cfg: SimConfig, B: int, seed: int, device="cuda", h2=None, wind_dirs=None,
@@ -397,9 +410,11 @@ class Atmosphere:
             d1 = torch.full_like(d1, wind_dirs[0]) if wind_dirs[0] is not None else d1
             d2 = torch.full_like(d2, wind_dirs[1]) if wind_dirs[1] is not None else d2
         self.speed, self.dir = [sp1, sp2], [d1, d2]
+        self._set_alpha()
         h2 = cfg.h2 if h2 is None else h2
         self.h2 = torch.as_tensor(h2, dtype=RDTYPE, device=dev).reshape(-1).expand(B).clone()
         self.state = [self._fresh(0), self._fresh(1)]
+        self._set_ar2(init=True)
         self.o = (Ns - cfg.n_pupil) // 2
         self.t = 0
 
@@ -415,25 +430,77 @@ class Atmosphere:
         ph = -2.0 * math.pi * (self.fx * vx + self.fy * vy) * (self.cfg.dt * nsteps)
         return torch.polar(torch.ones_like(ph), ph)
 
+    def _set_alpha(self):
+        """Per-episode AR(1) coefficients from the measured decay law (cfg.boil_rate), if one is given."""
+        if self.cfg.boil_rate is None:
+            return
+        r0, r1 = self.cfg.boil_rate
+        self.alpha = [torch.exp(-self.cfg.dt * (r0 + r1 * sp.double())).to(RDTYPE).reshape(-1, 1, 1) for sp in self.speed]
+
+    def _set_ar2(self, init: bool = False):
+        """Coefficients of the smooth (critically damped AR(2)) boiling; with init, also draw a stationary state pair."""
+        if self.cfg.boil_order != 2:
+            return
+        n = self.cfg.boil_match / self.cfg.dt
+        self.rho = []
+        for a in self.alpha:
+            a = a.double() if torch.is_tensor(a) else torch.full((self.B, 1, 1), float(a), dtype=torch.float64, device=self.device)
+            lnR = n * torch.log(a)                       # log of the AR(1) correlation after boil_match seconds
+            x = torch.sqrt(-2.0 * lnR)                   # solve ln(1 + x) - x = lnR by Newton (x = boil_match / t0)
+            for _ in range(30):
+                x = x - (torch.log1p(x) - x - lnR) * (1.0 + x) / (-x).clamp_max(-1e-12)
+            self.rho.append(torch.exp(-x / n))
+        if init:                                         # (previous, current) from the joint stationary distribution
+            self.prev = self.state
+            self.state = []
+            for k in range(2):
+                r1 = 2.0 * self.rho[k] / (1.0 + self.rho[k] ** 2)
+                self.state.append(r1.to(RDTYPE) * self._shift(k) * self.prev[k] + torch.sqrt(1.0 - r1 ** 2).to(RDTYPE) * self._fresh(k))
+
+    def _ar2_step(self, k: int, cur, prev, noise: bool = True):
+        rho = self.rho[k]
+        sh = self._shift(k)
+        new = (2.0 * rho).to(RDTYPE) * sh * cur - (rho ** 2).to(RDTYPE) * (sh * sh) * prev
+        if noise:
+            new = new + torch.sqrt((1.0 - rho ** 2) ** 3 / (1.0 + rho ** 2)).to(RDTYPE) * self._fresh(k)
+        return new
+
     def set_wind(self, k: int, speed=None, direction=None, rotate=None):
         if speed is not None:
             self.speed[k] = torch.full_like(self.speed[k], speed)
+            self._set_alpha()
+            self._set_ar2()
         if direction is not None:
             self.dir[k] = torch.full_like(self.dir[k], direction)
         if rotate is not None:
             self.dir[k] = self.dir[k] + rotate
 
     def advance(self):
+        if self.cfg.boil_order == 2:
+            new = [self._ar2_step(k, self.state[k], self.prev[k]) for k in range(2)]
+            self.prev, self.state = self.state, new
+            self.t += 1
+            return
         for k in range(2):
             a = self.alpha[k]
             st = self.state[k] * self._shift(k) * a
-            if a < 1.0:
+            if torch.is_tensor(a):
+                st = st + torch.sqrt(1.0 - a.double() ** 2).to(RDTYPE) * self._fresh(k)
+            elif a < 1.0:
                 st = st + math.sqrt(1.0 - a * a) * self._fresh(k)
             self.state[k] = st
         self.t += 1
 
     def predicted_state(self, nsteps: int):
         """Conditional mean of the Fourier states nsteps frames ahead (ideal linear predictor)."""
+        if self.cfg.boil_order == 2:
+            out = []
+            for k in range(2):
+                prev, cur = self.prev[k], self.state[k]
+                for _ in range(nsteps):
+                    prev, cur = cur, self._ar2_step(k, cur, prev, noise=False)
+                out.append(cur)
+            return out
         return [self.state[k] * self._shift(k, nsteps) * (self.alpha[k] ** nsteps) for k in range(2)]
 
     # ---- fields ----
