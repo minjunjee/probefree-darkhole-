@@ -1,76 +1,89 @@
 % !TEX program = xelatex
-% 컴파일: xelatex main.tex 를 두 번 (또는 latexmk -xelatex main.tex)
+% 컴파일: latexmk -xelatex main.tex  (또는 xelatex main.tex 를 두 번)
 \documentclass[10pt,a4paper,twocolumn]{article}
 
-\usepackage[a4paper,top=22mm,bottom=24mm,left=17mm,right=17mm,
-            columnsep=7mm,headheight=14pt,headsep=5mm,footskip=10mm]{geometry}
+\usepackage[a4paper,top=20mm,bottom=22mm,left=18mm,right=18mm,
+            columnsep=6mm,headheight=14pt,headsep=6mm,footskip=10mm]{geometry}
 
 \usepackage{amsmath}
 \usepackage{kotex}
-\usepackage{unicode-math}
 
 % ---------------------------------------------------------------- 글꼴
-\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,
-  ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
-\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,
-  ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Scale=0.92]
-\setmonofont{lmmono10-regular}[Extension=.otf]
-\setmathfont{texgyretermes-math.otf}
-% 본문은 명조, 강조(굵게)는 고딕 굵은꼴
-\IfFontExistsTF{NanumMyeongjo}
-  {\setmainhangulfont{NanumMyeongjo}[BoldFont=NanumGothicBold]}
-  {\setmainhangulfont{UnBatang}[Extension=.ttf,BoldFont=UnBatangBold]}
-\IfFontExistsTF{NanumGothic}
-  {\setsanshangulfont{NanumGothic}\setmonohangulfont{NanumGothic}}
-  {\setsanshangulfont{UnDotum}[Extension=.ttf,BoldFont=UnDotumBold]
-   \setmonohangulfont{UnDotum}[Extension=.ttf]}
+% 라틴 문자와 수식은 Latin Modern(기본값). 한글 본문은 Noto Serif KR,
+% 제목·절 제목의 한글은 Noto Sans KR. 없으면 나눔, 그다음 은글꼴로 대체.
+\IfFontExistsTF{Noto Serif KR}
+  {\setmainhangulfont{Noto Serif KR}}
+  {\IfFontExistsTF{NanumMyeongjo}
+    {\setmainhangulfont{NanumMyeongjo}}
+    {\setmainhangulfont{UnBatang}[Extension=.ttf,BoldFont=UnBatangBold]}}
+\IfFontExistsTF{Noto Sans KR}
+  {\setsanshangulfont{Noto Sans KR}\setmonohangulfont{Noto Sans KR}
+   \newhangulfontfamily\headhangul{Noto Sans KR}}
+  {\IfFontExistsTF{NanumGothic}
+    {\setsanshangulfont{NanumGothic}\setmonohangulfont{NanumGothic}
+     \newhangulfontfamily\headhangul{NanumGothic}}
+    {\setsanshangulfont{UnDotum}[Extension=.ttf,BoldFont=UnDotumBold]
+     \setmonohangulfont{UnDotum}[Extension=.ttf]
+     \newhangulfontfamily\headhangul{UnDotum}[Extension=.ttf,BoldFont=UnDotumBold]}}
 
-\linespread{1.2}
-\setlength{\parindent}{1em}
-\setlength{\parskip}{0pt}
+\linespread{1.08}
+\raggedbottom
 \frenchspacing
 
 % ---------------------------------------------------------------- 패키지
 \usepackage{graphicx}
-\graphicspath{{../figs/}{figs/}}
+% figs/ 는 논문용 그림(그림 안 제목 없음, 글자 확대: PAPER_FIGS=1 python -m src.figures 1 2 3 4 5 7).
+% fig6_last_frame.png 만 원본(../figs/)에서 위쪽 제목 줄을 잘라 낸 것이다.
+\graphicspath{{figs/}{../figs/}}
 \usepackage{booktabs,tabularx,multirow,makecell,array}
 \usepackage{enumitem}
 \usepackage{siunitx}
 \usepackage{titlesec}
 \usepackage{fancyhdr}
-\usepackage[font=small,labelfont={bf,sf},labelsep=period,skip=4pt]{caption}
+\usepackage[font=small,labelsep=period,justification=justified,
+            singlelinecheck=false,skip=3pt]{caption}
 \usepackage{dblfloatfix}
-\usepackage{xcolor}
+\usepackage{etoolbox}
 \usepackage[hidelinks]{hyperref}
 
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-\renewcommand{\arraystretch}{1.12}
-\setlist{nosep,leftmargin=*,topsep=2pt}
+\newcolumntype{B}{>{\bfseries\raggedright\arraybackslash}X}
+\newcolumntype{L}{>{\bfseries}l}
+\renewcommand{\arraystretch}{1.1}
+\setlist{itemsep=1pt,parsep=0pt,topsep=3pt}
 
-\titleformat{\section}{\sffamily\bfseries\large}{\thesection.}{0.5em}{}
-\titleformat{\subsection}{\sffamily\bfseries\normalsize}{\thesubsection}{0.5em}{}
-\titleformat{\subsubsection}{\sffamily\normalsize}{\thesubsubsection}{0.5em}{}
-\titlespacing*{\section}{0pt}{2.0ex plus .6ex minus .2ex}{0.9ex}
-\titlespacing*{\subsection}{0pt}{1.5ex plus .5ex minus .2ex}{0.6ex}
-\titlespacing*{\subsubsection}{0pt}{1.1ex plus .4ex minus .1ex}{0.4ex}
+\titleformat{\section}{\Large\bfseries\headhangul}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries\headhangul}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\headhangul}{\thesubsubsection}{0.8em}{}
+\titlespacing*{\section}{0pt}{2.6ex plus .8ex minus .3ex}{1.2ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{2.0ex plus .6ex minus .2ex}{0.8ex plus .2ex}
+\titlespacing*{\subsubsection}{0pt}{1.6ex plus .5ex minus .2ex}{0.6ex plus .1ex}
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\footnotesize\sffamily 전국과학전람회 연구보고서}
-\fancyhead[R]{\footnotesize\sffamily 물리·천문}
-\fancyfoot[C]{\footnotesize\thepage}
-\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small 반평면 다크홀의 프로브 없는 예측 제어}
+\fancyhead[R]{\small\itshape\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyhead[L]{\small 반평면 다크홀의 프로브 없는 예측 제어}%
+  \fancyhead[R]{\small\itshape\thepage}\renewcommand{\headrulewidth}{0pt}}
 
 % 부동체 배치
 \renewcommand{\topfraction}{0.9}
 \renewcommand{\bottomfraction}{0.6}
 \renewcommand{\textfraction}{0.08}
 \renewcommand{\floatpagefraction}{0.75}
-\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dbltopfraction}{0.85}
 \renewcommand{\dblfloatpagefraction}{0.75}
 \setcounter{topnumber}{3}
 \setcounter{dbltopnumber}{2}
 \setcounter{totalnumber}{4}
+\makeatletter\setlength{\@fptop}{0pt}\setlength{\@dblfptop}{0pt}\makeatother
+
+% 참고문헌: 번호가 붙은 절, "1." 꼴 번호
+\makeatletter
+\patchcmd{\thebibliography}{\section*{\refname}}{\section{\refname}}{}{}
+\renewcommand{\@biblabel}[1]{#1.}
+\makeatother
 
 \AtBeginDocument{%
   \renewcommand{\figurename}{그림}%
@@ -84,7 +97,6 @@
 \DeclareRobustCommand{\Cr}{\ensuremath{C_{\mathrm{right}}}}
 \DeclareRobustCommand{\Cl}{\ensuremath{C_{\mathrm{left}}}}
 \DeclareRobustCommand{\um}{\si{\micro\metre}}
-\newcommand{\blank}[1][4em]{\underline{\hspace{#1}}}
 \DeclareRobustCommand{\unitnote}{\Cr, \Cl\ 단위 $10^{-6}$}
 
 \begin{document}
@@ -92,36 +104,30 @@
 % ================================================================ 표제
 \twocolumn[{%
 \begin{center}
-{\sffamily\bfseries\LARGE 단일 변형거울 반평면 다크홀에서 프로브 없는\\[0.3em]
+{\LARGE\bfseries\headhangul 단일 변형거울 반평면 다크홀에서 프로브 없는\\[0.25em]
 예측 전기장 제어를 이용한 대기 섬광 억제\par}
-\vspace{1.1em}
-{\normalsize 출품자\enspace\blank[6em]중학교 3학년\enspace\blank[4em]\qquad
- 지도교사\enspace\blank[4em]\par}
-\vspace{0.35em}
-{\small 전국과학전람회 중등부 \quad 물리·천문 \quad 제출일 2026년 \blank[2em]월 \blank[2em]일\par}
+\vspace{1.4em}
+{\large 저자 정보 생략\par}
+\vspace{0.7em}
+{\large 2026년 12월\par}
 \end{center}
-\vspace{0.4em}
-\noindent\rule{\textwidth}{0.6pt}\par
-\vspace{0.3em}
-\noindent\begin{minipage}{\textwidth}
-\small\setlength{\parindent}{1em}
-\noindent{\sffamily\bfseries 요약}\par\vspace{0.3em}
-지상 망원경으로 외계행성을 직접 촬영할 때 코로나그래프에서 새어 나오는 별빛은 적응광학이 위상을 완벽하게 보정해도 남는다. 본 연구는 그 남은 빛의 정체가 무엇이고 어떻게 줄일 수 있는지를 미분 가능한 광학 시뮬레이터에서 확인하였다.
-
-구경 4~m, 파장 1.65~\um, 제트기류 고도 12~km 조건에서 시간 지연 없이 위상을 정확히 보정하는 가상의 제어기(위상 오라클, M2)는 우측 반평면 3--12~\lD{}의 평균 대비 \sci{8.16}{-6}에서 멈추었고, 그 바닥의 약 93\%는 위상 오차가 아니라 고층 난류가 프레넬 전파로 만든 진폭 오차, 즉 섬광이었다. 변형거울은 위상만 바꾸므로 섬광을 시야 전체에서 지울 수 없다. 진폭 오차는 초점면에서 켤레 대칭인 전기장을 만드는 데 비해 거울이 만들 수 있는 전기장은 켤레 반대칭이기 때문이며, 시야의 절반을 포기하면 나머지 절반에서는 지울 수 있다.
-
-이 반평면 다크홀을 1~kHz로 변하는 대기에 적용하기 위해, 거울을 흔드는 프로브 없이 과학 카메라 영상만으로 전기장을 추정하고 2프레임(2~ms) 지연을 예측으로 보상하는 경량 제어기(0.478~M 파라미터)를 폐루프 역전파로 학습시켰다. 메인 조건에서 제안 제어기(M5b)의 우측 대비는 $(4.55\pm0.06)\times10^{-6}$으로 M2보다 1.8배 낮았고, 별보다 3만 배 어두운 행성의 200~ms 검출 신호 대 잡음비는 18.1로 M2(6.1)의 3배였다. 그 대가로 좌측 반평면은 우측의 6.8배가 되었다. 위상만 보정했을 때와 견주면 3.75배 밝아진 값이며, 대칭성 논증이 예측하는 4배와 맞는다. 제어 한 스텝은 빈 GPU에서 CUDA 그래프 경로로 0.48~ms가 걸려 1~kHz 실시간 조건을 만족하였다.
-
-조건을 바꾼 검증에서 이점의 범위는 좁았다. 제트기류가 약 8--9~km보다 높고, 대역폭 10\% 이하, 프레임당 광자 100만 개 이상일 때만 M2를 넘었다. 결정적인 변수는 지연 2~ms 사이에 \textbf{새로 생겨 예측할 수 없는} 난류의 비율이며, 메인 조건에서 이 값은 0.27\%였다. 연구 후반에 이 가정을 실측 문헌과 대조한 결과, 문헌은 시간차 0.1초 이후의 변화만 정해 주며 읽은 문헌 가운데 2~ms 구간을 직접 측정한 것은 없었다. 같은 측정에 똑같이 맞으면서 2~ms 구간만 다른 두 난류 모델로 같은 시험을 반복하자 제안 제어기는 M2보다 6.4배 좋기도 하고(\sci{1.30}{-6}) 1.7배 나쁘기도 하였다(\sci{1.43}{-5}). 경계는 새로 생기는 몫 약 0.5\%이다. 두 모델 모두에서 현행 적분 제어기보다는 3.4배 이상 좋았다.
-
-이득의 출처도 분해하였다. 신경망 없이 같은 설계(선형 예측 + 반평면)를 쓴 제어기도 \sci{6.01}{-6}으로 M2를 넘었고, 인공지능이 더한 몫은 메인 조건에서 1.3배였다. 인공지능이 분명히 필요한 곳은 파면센서가 볼 수 없는 비공통경로수차가 있을 때였다(25~nm에서 \sci{4.65}{-6} 대 \sci{1.33}{-5}).
-
-\vspace{0.4em}
-\noindent{\sffamily\bfseries 중심어}\enspace 고대비 이미징, 코로나그래프, 적응광학, 대기 섬광, 프레넬 전파, 다크홀, 예측 제어, 순환 신경망
-\end{minipage}\par
-\vspace{0.3em}
-\noindent\rule{\textwidth}{0.6pt}\par
 \vspace{1.2em}
+{\centering\bfseries\headhangul 초록\par}
+\vspace{0.3em}
+\begin{center}
+\begin{minipage}{0.95\textwidth}
+\small\setlength{\parindent}{1em}
+\noindent 지상 망원경으로 외계행성을 직접 촬영할 때 코로나그래프에서 새어 나오는 별빛은 적응광학이 위상을 완벽하게 보정해도 남는다. 본 연구는 그 남은 빛의 정체가 무엇이고 어떻게 줄일 수 있는지를 미분 가능한 광학 시뮬레이터에서 확인하였다. 구경 4~m, 파장 1.65~\um, 제트기류 고도 12~km 조건에서 시간 지연 없이 위상을 정확히 보정하는 가상의 제어기(위상 오라클, M2)는 우측 반평면 3--12~\lD{}의 평균 대비 \sci{8.16}{-6}에서 멈추었고, 그 바닥의 \textbf{약 93\%}는 위상 오차가 아니라 고층 난류가 프레넬 전파로 만든 진폭 오차, 즉 섬광이었다. 변형거울은 위상만 바꾸므로 섬광을 시야 전체에서 지울 수 없다. 진폭 오차는 초점면에서 켤레 대칭인 전기장을 만드는 데 비해 거울이 만들 수 있는 전기장은 켤레 반대칭이기 때문이며, 시야의 절반을 포기하면 나머지 절반에서는 지울 수 있다.
+
+이 반평면 다크홀을 1~kHz로 변하는 대기에 적용하기 위해, 거울을 흔드는 프로브 없이 과학 카메라 영상만으로 전기장을 추정하고 2프레임(2~ms) 지연을 예측으로 보상하는 경량 제어기(0.478~M 파라미터)를 폐루프 역전파로 학습시켰다. 메인 조건에서 제안 제어기(M5b)의 우측 대비는 $(4.55\pm0.06)\times10^{-6}$으로 \textbf{M2보다 1.8배 낮았고}, 별보다 3만 배 어두운 행성의 200~ms 검출 신호 대 잡음비는 \textbf{18.1}로 M2(6.1)의 3배였다. 그 대가로 좌측 반평면은 우측의 6.8배가 되었다. 위상만 보정했을 때와 견주면 3.75배 밝아진 값이며, 대칭성 논증이 예측하는 4배와 맞는다. 제어 한 스텝은 빈 GPU에서 CUDA 그래프 경로로 \textbf{0.48~ms}가 걸려 1~kHz 실시간 조건을 만족하였다.
+
+조건을 바꾼 검증에서 이점의 범위는 좁았다. 제트기류가 약 8--9~km보다 높고, 대역폭 10\% 이하, 프레임당 광자 100만 개 이상일 때만 M2를 넘었다. 결정적인 변수는 지연 2~ms 사이에 새로 생겨 예측할 수 없는 난류의 비율이며, 메인 조건에서 이 값은 0.27\%였다. 연구 후반에 이 가정을 실측 문헌과 대조한 결과, 문헌은 시간차 0.1초 이후의 변화만 정해 주며 읽은 문헌 가운데 2~ms 구간을 직접 측정한 것은 없었다. 같은 측정에 똑같이 맞으면서 2~ms 구간만 다른 두 난류 모델로 같은 시험을 반복하자 제안 제어기는 M2보다 \textbf{6.4배 좋기도 하고}(\sci{1.30}{-6}) \textbf{1.7배 나쁘기도 하였다}(\sci{1.43}{-5}). 경계는 새로 생기는 몫 \textbf{약 0.5\%}이다. 두 모델 모두에서 현행 적분 제어기보다는 \textbf{3.4배 이상} 좋았다. 이득의 출처도 분해하였다. 신경망 없이 같은 설계(선형 예측 + 반평면)를 쓴 제어기도 \sci{6.01}{-6}으로 M2를 넘었고, 인공지능이 더한 몫은 메인 조건에서 \textbf{1.3배}였다. 인공지능이 분명히 필요한 곳은 파면센서가 볼 수 없는 비공통경로수차가 있을 때였다(25~nm에서 \sci{4.65}{-6} 대 \sci{1.33}{-5}).
+
+\vspace{0.5em}
+\noindent\textbf{주제어}\enspace 고대비 이미징, 코로나그래프, 적응광학, 대기 섬광, 프레넬 전파, 다크홀, 예측 제어, 순환 신경망
+\end{minipage}
+\end{center}
+\vspace{1.0em}
 }]
 
 % ================================================================ 1
@@ -134,24 +140,24 @@
 우주망원경에서는 이 장치가 잘 작동한다. 그러나 지상 망원경에서는 대기가 별빛을 흩뜨려 코로나그래프 밖으로 새어 나오게 하고, 그 새어 나온 빛이 행성을 덮는다. 지상 망원경은 \textbf{적응광학}으로 대기가 만든 파면 오차를 실시간 보정한다. 연구를 시작할 때 가진 질문은 단순하였다.
 
 \begin{quote}
-\sffamily 대기가 만드는 파면 오차를 완벽하게, 시간 지연 없이 보정하면 행성이 보일까?
+대기가 만드는 파면 오차를 완벽하게, 시간 지연 없이 보정하면 행성이 보일까?
 \end{quote}
 
 시뮬레이터로 그 가상의 제어기를 만들어 돌려 보니 답은 ``아니요''였다. 대비는 \sci{8.16}{-6}에서 멈추었고 더 내려가지 않았다. 남은 빛을 원인별로 분해하자 약 93\%가 파면의 울퉁불퉁함이 아니라 \textbf{밝기의 얼룩}이었다(그림~\ref{fig:budget}). 별이 반짝이는 현상, 수영장 바닥에 생기는 밝은 그물 무늬와 같은 원인인 \textbf{섬광(scintillation)}이다.
 
 변형거울은 빛의 위상만 바꾼다. 밝기 얼룩은 거울을 아무리 정확히 구부려도 펴지지 않는다. ``더 좋은 파면센서, 더 빠른 제어기''로는 넘을 수 없는 벽이 있다는 뜻이고, 이 벽을 다른 방법으로 넘을 수 있는지가 본 연구의 출발점이 되었다.
 
-\begin{figure*}[!t]
+\begin{figure*}[tb]
 \centering
-\includegraphics[width=0.86\textwidth]{fig1_error_budget.png}
-\caption{오차 예산 지도. (a) 오차 요인별 대비 바닥, (b) 섬광 단독 바닥의 $h_2^2D^{-7/3}$ 비례 관계, (c) 섬광이 1순위 병목이 되는 영역, (d) 2프레임 지연에서 도달 가능한 한계와 위상 오라클 M2의 비교. 수치는 표~\ref{tab:budget}.}
+\includegraphics[width=\textwidth]{fig1_error_budget.png}
+\caption{오차 예산 지도. 대기 섬광이 언제 실제 병목이 되는지를 보여 준다. (a) 오차 요인별 대비 바닥, (b) 섬광 단독 바닥의 $h_2^2D^{-7/3}$ 비례 관계, (c) 섬광이 1순위 병목이 되는 영역, (d) 2프레임 지연에서 도달 가능한 한계와 위상 오라클 M2의 비교. 수치는 표~\ref{tab:budget}.}
 \label{fig:budget}
 \end{figure*}
 
 \subsection{연구 목적}\label{sec:aim}
 
 본 연구의 목적은 다음 네 가지이다.
-\begin{enumerate}[label=(\arabic*)]
+\begin{enumerate}
 \item 지상 고대비 관측에서 대기 섬광이 실제로 병목이 되는 조건을 오차 예산으로 특정한다.
 \item 변형거울 한 장으로 시야의 절반만 어둡게 만드는 \textbf{반평면 다크홀}을 1~kHz로 변하는 대기에 실시간으로 적용할 수 있는지 확인한다.
 \item 거울을 흔드는 \textbf{프로브 없이} 과학 카메라 영상만으로 보이지 않는 전기장을 추정하고, 2프레임 지연을 예측으로 보상하는 제어기를 만든다.
@@ -167,9 +173,9 @@
 \begin{table}[!htb]
 \caption{연구 가설과 검증 방법}\label{tab:hyp}
 \centering\small
-\begin{tabularx}{\columnwidth}{@{}l Y >{\raggedright\arraybackslash}p{0.30\columnwidth}@{}}
+\begin{tabularx}{\columnwidth}{@{}L Y >{\raggedright\arraybackslash}p{0.30\columnwidth}@{}}
 \toprule
-번호 & 가설 & 검증 방법 \\
+\textbf{번호} & \textbf{가설} & \textbf{검증 방법} \\
 \midrule
 H1 & 시간 지연 0으로 위상을 완벽히 보정해도 섬광 때문에 대비 바닥이 남는다 & 오차 요인 분해 (Exp~0) \\
 H2 & 그 바닥은 단일 변형거울의 반평면 제어로 넘을 수 있다 & 정적 반평면 오라클 (UT-3) \\
@@ -330,9 +336,9 @@ D(-\vec{u}) = -D^*(\vec{u}) = \hat{a}^*(\vec{u}) = \hat{a}(-\vec{u})
 \begin{table}[!htb]
 \caption{오차의 초점면 대칭성과 단일 변형거울로 지울 수 있는 범위}\label{tab:sym}
 \centering\small
-\begin{tabularx}{\columnwidth}{@{}l l Y@{}}
+\begin{tabularx}{\columnwidth}{@{}L l Y@{}}
 \toprule
-오차 종류 & 초점면 대칭성 & 지울 수 있는 범위 \\
+\textbf{오차 종류} & \textbf{초점면 대칭성} & \textbf{지울 수 있는 범위} \\
 \midrule
 위상 오차 & 켤레 반대칭 & 시야 전체 (360$^\circ$) \\
 진폭 오차 (섬광) & 켤레 대칭 & 시야의 절반 (반평면) \\
@@ -340,7 +346,7 @@ D(-\vec{u}) = -D^*(\vec{u}) = \hat{a}^*(\vec{u}) = \hat{a}(-\vec{u})
 \end{tabularx}
 \end{table}
 
-이 \textbf{반평면 다크홀}은 Bordé \& Traub(2006)\cite{bordetraub2006}이 우주망원경의 정적 오차를 위해 제안한 방법이다. 본 연구의 질문은 ``1초에 1000번 변하는 대기에서도 이 방법을 쓸 수 있는가''였다. 세 가지 정량적 확인을 덧붙인다.
+이 \textbf{반평면 다크홀}은 Bordé \& Traub(2006)이 우주망원경의 정적 오차를 위해 제안한 방법이다. 본 연구의 질문은 ``1초에 1000번 변하는 대기에서도 이 방법을 쓸 수 있는가''였다. 세 가지 정량적 확인을 덧붙인다.
 \begin{itemize}
 \item 이론이 예측하는 좌측 밝아짐은 4배다. 정적 반평면 오라클에서 측정한 값은 위상 오라클 대비 \textbf{3.66배}였다(\ref{sec:ut}절 UT-3).
 \item 폐루프의 제안 제어기에서 좌측 대비는 M2 대비 \textbf{3.75배}(\sci{3.07}{-5} 대 \sci{8.19}{-6})로 같은 예측과 맞는다. 인공지능 없는 선형 제어기도 3.56배로 같다.
@@ -354,13 +360,13 @@ D(-\vec{u}) = -D^*(\vec{u}) = \hat{a}^*(\vec{u}) = \hat{a}(-\vec{u})
 E_{\mathrm{foc}} = G\,\vec{c}
 \label{eq:jacobian}
 \end{equation}
-$\vec{c}$는 변형거울 명령 벡터이고, $G$는 광학 모델에서 미리 계산할 수 있다. 목표 영역에서 $E_{\mathrm{foc}} + G\vec{c} = 0$이 되는 $\vec{c}$를 구하는 방법이 \textbf{전기장 켤레(Electric Field Conjugation, EFC)}다\cite{giveon2007}. 본 연구는 특이값 분해 뒤 티호노프 정칙화를 적용하여 역행렬을 구하였다.
+$\vec{c}$는 변형거울 명령 벡터이고, $G$는 광학 모델에서 미리 계산할 수 있다. 목표 영역에서 $E_{\mathrm{foc}} + G\vec{c} = 0$이 되는 $\vec{c}$를 구하는 방법이 \textbf{전기장 켤레(Electric Field Conjugation, EFC)}다(Give'on 외, 2007). 본 연구는 특이값 분해 뒤 티호노프 정칙화를 적용하여 역행렬을 구하였다.
 \begin{equation}
 \tilde{S}^{-1} = \frac{S}{S^2 + (\beta S_{\max})^2}, \qquad \beta = 0.05
 \label{eq:tikhonov}
 \end{equation}
 
-문제는 $E_{\mathrm{foc}}$를 \textbf{어떻게 아는가}이다. 카메라는 세기 $|E|^2$만 재고 위상(부호)은 재지 못한다. 통상적인 해법은 거울을 일부러 여러 모양으로 흔들어 보는 \textbf{프로브}다\cite{giveon2011}. 알려진 프로브 장 $E_p$를 더하면 세기 변화에 선형 항이 생긴다.
+문제는 $E_{\mathrm{foc}}$를 \textbf{어떻게 아는가}이다. 카메라는 세기 $|E|^2$만 재고 위상(부호)은 재지 못한다. 통상적인 해법은 거울을 일부러 여러 모양으로 흔들어 보는 \textbf{프로브}다(Give'on 외, 2011). 알려진 프로브 장 $E_p$를 더하면 세기 변화에 선형 항이 생긴다.
 \begin{equation}
 \Delta I = |E + E_p|^2 - |E|^2 = 2\,\mathrm{Re}(E_p^* E) + |E_p|^2
 \label{eq:probe}
@@ -432,27 +438,27 @@ Strehl 항이 없으면 제어기가 저차 수차를 일부러 방치해 별빛
 
 \subsection{선행 연구와 본 연구의 위치}\label{sec:prior}
 
-본 연구가 기대는 요소들은 대부분 이미 알려져 있다(표~\ref{tab:prior}). Guyon(2005)\cite{guyon2005}의 분석은 파면을 가시광으로 재고 영상을 근적외선으로 찍는 고전적 구성에서 섬광의 \textbf{색 의존성}이 한계를 만든다는 것이고, 본 연구는 재는 파장과 찍는 파장이 같은 구성(둘 다 1.65~\um)에서도 섬광 자체가 바닥을 만든다는 점을 다룬다. 두 분석은 같은 현상의 다른 측면이다.
+본 연구가 기대는 요소들은 대부분 이미 알려져 있다(표~\ref{tab:prior}). Guyon(2005)의 분석은 파면을 가시광으로 재고 영상을 근적외선으로 찍는 고전적 구성에서 섬광의 \textbf{색 의존성}이 한계를 만든다는 것이고, 본 연구는 재는 파장과 찍는 파장이 같은 구성(둘 다 1.65~\um)에서도 섬광 자체가 바닥을 만든다는 점을 다룬다. 두 분석은 같은 현상의 다른 측면이다.
 
 \begin{table}[!htb]
 \caption{선행 연구에서 이미 알려진 것}\label{tab:prior}
 \centering\small
 \begin{tabularx}{\columnwidth}{@{}Y >{\raggedright\arraybackslash}p{0.27\columnwidth}@{}}
 \toprule
-이미 알려진 것 & 출처 \\
+\textbf{이미 알려진 것} & \textbf{출처} \\
 \midrule
-거울 한 장으로 위상과 진폭 오차를 함께 지우면 시야의 절반만 어둡게 할 수 있다 & Bordé \& Traub (2006)\cite{bordetraub2006} \\
-다크홀을 만드는 계산법(EFC)과 프로브로 전기장을 재는 방법 & Give'on 외 (2007, 2011)\cite{giveon2007,giveon2011} \\
-섬광이 지상 고대비 관측의 한계 가운데 하나라는 분석 & Guyon (2005)\cite{guyon2005} \\
-대기를 미리 내다보는 예측 제어 & Poyneer 외 (2007)\cite{poyneer2007}, Guyon \& Males (2017)\cite{guyonmales2017} \\
-신경망·강화학습으로 적응광학을 제어 & Nousiainen 외 (2022)\cite{nousiainen2022} \\
-거울을 흔들지 않고 초점면 영상으로 다크홀을 유지 & Miller 외 (2017)\cite{miller2017} \\
+거울 한 장으로 위상과 진폭 오차를 함께 지우면 시야의 절반만 어둡게 할 수 있다 & Bordé \& Traub (2006) \\
+다크홀을 만드는 계산법(EFC)과 프로브로 전기장을 재는 방법 & Give'on 외 (2007, 2011) \\
+섬광이 지상 고대비 관측의 한계 가운데 하나라는 분석 & Guyon (2005) \\
+대기를 미리 내다보는 예측 제어 & Poyneer 외 (2007), Guyon \& Males (2017) \\
+신경망·강화학습으로 적응광학을 제어 & Nousiainen 외 (2022) \\
+거울을 흔들지 않고 초점면 영상으로 다크홀을 유지 & Miller 외 (2017) \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 본 연구가 한 일은 이 요소들을 \textbf{지상 망원경의 대기 섬광}에 맞추어 조합하고 수치로 확인한 것이다.
-\begin{enumerate}[label=(\arabic*)]
+\begin{enumerate}
 \item 반평면 다크홀을 1~kHz로 변하는 대기 섬광에 실시간으로 적용
 \item 파면센서가 이미 재는 위상 잔차를 자연 프로브로 삼아 카메라 밝기만으로 숨은 진폭을 추정
 \item 2프레임 지연을 예측으로 보상
@@ -466,7 +472,7 @@ Strehl 항이 없으면 제어기가 저차 수차를 일부러 방치해 별빛
 \subsection{연구 설계의 개요}\label{sec:design}
 
 실제 망원경을 쓸 수 없으므로 \textbf{미분 가능한 광학 시뮬레이터}를 PyTorch로 직접 만들었다. 미분 가능하게 만든 이유는 두 가지다. 첫째, 폐루프 전체를 통과하는 기울기를 역전파로 받아 제어기를 학습시킬 수 있다. 둘째, 정적 다크홀 해의 이론적 한계를 경사하강으로 직접 구할 수 있다. 연구는 다음 순서로 진행하였다(그림~\ref{fig:pipeline}).
-\begin{enumerate}[label=\arabic*.]
+\begin{enumerate}
 \item 시뮬레이터 작성
 \item 물리 검증 관문 UT-1--4
 \item 오차 예산 Exp~0 (메인 조건 결정)
@@ -478,10 +484,10 @@ Strehl 항이 없으면 제어기가 저차 수차를 일부러 방치해 별빛
 \end{enumerate}
 2단계를 통과하기 전에는 5단계로 넘어가지 않는다는 규칙을 먼저 정해 두었다. 시뮬레이터가 틀리면 그 위의 모든 결과가 무의미하기 때문이다.
 
-\begin{figure*}[!t]
+\begin{figure*}[tb]
 \centering
 \includegraphics[width=\textwidth]{fig2_pipeline.png}
-\caption{전체 파이프라인.}
+\caption{전체 파이프라인. 제트기류가 만든 프레넬 섬광이 변형거울 1장 앞에 도착하고, 제어기는 파면센서 기울기와 프로브 없이 얻은 초점면 밝기 시계열을 함께 받아 ConvGRU로 2프레임 뒤를 예측한 다음, 오른쪽 반평면을 어둡게 하는 명령을 낸다.}
 \label{fig:pipeline}
 \end{figure*}
 
@@ -496,7 +502,7 @@ Strehl 항이 없으면 제어기가 저차 수차를 일부러 방치해 별빛
 \centering\small
 \begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{0.30\columnwidth} Y@{}}
 \toprule
-항목 & 값 \\
+\textbf{항목} & \textbf{값} \\
 \midrule
 구경 $D$ / 기준 파장 $\lambda_0$ & 4~m / 1.65~\um\ (H 밴드) \\
 동공 / FFT / 위상 화면 격자 & 128 / 256 / 512 \\
@@ -538,12 +544,12 @@ boiling & $\alpha_1 = 0.999$, $\alpha_2 = 0.9999$ (결맞음 1~s / 10~s) \\
 
 핵심 주장을 하나씩 분리해 확인할 수 있도록 비교군을 설계하였다(표~\ref{tab:models}).
 
-\begin{table*}[!t]
+\begin{table*}[tb]
 \caption{비교군. 굵은 글씨가 제안 모델이다.}\label{tab:models}
 \centering\small
-\begin{tabularx}{\textwidth}{@{}l l l l Y@{}}
+\begin{tabularx}{\textwidth}{@{}L l l l Y@{}}
 \toprule
-ID & 제어기 & 입력 & 학습 목표 & 이 비교군이 분리하는 것 \\
+\textbf{ID} & \textbf{제어기} & \textbf{입력} & \textbf{학습 목표} & \textbf{이 비교군이 분리하는 것} \\
 \midrule
 M0 & 보정 없음 & -- & -- & 대기가 주는 피해의 크기 \\
 M1 & 누설 적분 제어기 & 파면센서 기울기 & -- & 현재 적응광학의 표준 \\
@@ -622,9 +628,9 @@ LP와 LPH는 외부 검토 의견을 받아 추가한 비교군이다. 신경망
 \begin{table}[!htb]
 \caption{물리 검증 관문과 통과 기준}\label{tab:gates}
 \centering\small
-\begin{tabularx}{\columnwidth}{@{}l Y Y@{}}
+\begin{tabularx}{\columnwidth}{@{}L Y Y@{}}
 \toprule
-관문 & 확인 내용 & 통과 기준 \\
+\textbf{관문} & \textbf{확인 내용} & \textbf{통과 기준} \\
 \midrule
 UT-1 & 완벽한 평면파에 대한 코로나그래프 null & 누설 $<10^{-7}$ \\
 UT-2 & 12~km 프레넬 전파가 만드는 섬광 & $\sigma_I \in [0.10,\,0.35]$, 에너지 오차 $<1\%$, 에일리어싱 없음 \\
@@ -637,7 +643,7 @@ UT-4 & 서보 지연 halo & 풍속이 빠를수록 바람 방향 halo 증가 \\
 \subsection{연구 과정에서 수정한 것}\label{sec:changes}
 
 연구 도중에 설계를 바꾼 항목을 기록으로 남긴다. 결과의 해석에 영향을 주기 때문이다.
-\begin{enumerate}[label=(\arabic*)]
+\begin{enumerate}
 \item \textbf{boiling 계수(가장 중요).} 처음 설계한 값($\alpha = 0.990 / 0.999$)에서는 정답 상태를 아는 이상적 예측기조차 2프레임 지연 한계가 \sci{3.0}{-5}로, 지연 0인 M2(\sci{7.9}{-6})보다 3.8배 나빴다. 즉 연구 가설이 \textbf{물리적으로 성립할 수 없는 조건}이었다. 메인 조건을 $\alpha = 0.999 / 0.9999$로 바꾸고, 원래 값은 boiling 스윕의 한 점으로 남겨 한계를 그대로 보이도록 하였다. 연구 후반에 이 가정을 실측 문헌과 대조하였다(\ref{sec:measured}절).
 \item \textbf{메인 망원경 조건.} 오차 예산 결과에 따라 $D = 4$~m, $\lambda_0 = 1.65$~\um로 확정하였다.
 \item \textbf{파면센서 공간 필터 추가}(\ref{sec:simnotes}절).
@@ -657,9 +663,9 @@ UT-4 & 서보 지연 halo & 풍속이 빠를수록 바람 방향 halo 증가 \\
 \begin{table}[!htb]
 \caption{물리 검증 관문 결과. 네 관문 모두 통과하였다.}\label{tab:ut}
 \centering\small
-\begin{tabularx}{\columnwidth}{@{}l Y@{}}
+\begin{tabularx}{\columnwidth}{@{}L Y@{}}
 \toprule
-관문 & 결과 \\
+\textbf{관문} & \textbf{결과} \\
 \midrule
 UT-1 & 보정된 null 0(구성상 정확히 0), 6~\lD{} 행성 투과율 0.921, 기울기 누설 지수 3.97 (이론 4) \\
 UT-2 & $\sigma_I = 0.179$, 에너지 오차 \sci{2.4}{-7}, 프레넬 위상 샘플링 지표 0.124~rad ($<\pi$) \\
@@ -683,9 +689,9 @@ UT-4 & $C_{\mathrm{full}}$ \sci{4.1}{-6} / \sci{3.2}{-5} / \sci{1.4}{-4} / \sci{
 \caption{오차 요인별 대비 바닥 (4~m·1.65~\um·$h_2 = 12$~km). 왼쪽 열은 원 설계 boiling($\alpha = 0.990/0.999$), 오른쪽 열은 메인 조건($\alpha = 0.999/0.9999$).}\label{tab:budget}
 \centering\small
 \setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\columnwidth}{@{}Y r r@{}}
+\begin{tabularx}{\columnwidth}{@{}B l l@{}}
 \toprule
-오차 요인 & 원 설계 & 메인 \\
+\textbf{오차 요인} & \textbf{원 설계} & \textbf{메인} \\
 \midrule
 보정 없음 & \sci{1.4}{-3} & \sci{1.3}{-3} \\
 서보 지연 (적분 제어, 2프레임, 섬광 없음) & \sci{6.5}{-5} & \sci{2.8}{-5} \\
@@ -713,12 +719,12 @@ UT-4 & $C_{\mathrm{full}}$ \sci{4.1}{-6} / \sci{3.2}{-5} / \sci{1.4}{-4} / \sci{
 
 테스트 50 에피소드 $\times$ 200~ms에서의 결과를 표~\ref{tab:main}에, 가설별 판정을 표~\ref{tab:verdict}에 정리하였다.
 
-\begin{table*}[!t]
+\begin{table*}[tb]
 \caption{메인 조건의 정량 비교 (테스트 50 에피소드 $\times$ 200~ms). \unitnote. 인공지능 모델은 학습 시드 3개의 평균 $\pm$ 표준편차. 행성 SNR은 밝기비 $10^{-4}$ / \sci{3}{-5} / $10^{-5}$.}\label{tab:main}
 \centering\small
-\begin{tabularx}{\textwidth}{@{}Y r r r r r r@{}}
+\begin{tabularx}{\textwidth}{@{}B l l l l l l@{}}
 \toprule
-제어기 & 위상 RMS (rad / nm) & Strehl & \Cr & \Cl & 행성 SNR & 추론 (ms) \\
+\textbf{제어기} & \textbf{위상 RMS (rad / nm)} & \textbf{Strehl} & \textbf{\Cr} & \textbf{\Cl} & \textbf{행성 SNR} & \textbf{추론 (ms)} \\
 \midrule
 M0 보정 없음 & 2.680 / 704 & 0.037 & 1190 & 1190 & $-0.1$ / $-0.1$ / $-0.1$ & -- \\
 M1 적분 제어기 & 0.275 / 72 & 0.920 & 33.2 & 30.6 & 3.0 / 1.1 / 0.5 & -- \\
@@ -739,9 +745,9 @@ M6 인공지능 -- 반평면 (기울기만) & 0.223 / 59 & 0.945 & 5.91\,$\pm$\,
 \begin{table}[!htb]
 \caption{가설별 판정. 비는 해당 제어기의 \Cr를 M5b의 \Cr로 나눈 값.}\label{tab:verdict}
 \centering\small
-\begin{tabularx}{\columnwidth}{@{}l r Y@{}}
+\begin{tabularx}{\columnwidth}{@{}L l Y@{}}
 \toprule
-비교 & 비 & 판정 \\
+\textbf{비교} & \textbf{비} & \textbf{판정} \\
 \midrule
 M2 위상 오라클 & 1.79 & 확인. 지연 0으로 위상을 완벽히 펴도 섬광이 남고, 반평면 제어가 그 바닥을 넘는다 \\
 이상적 위상 예측기 & 2.40 & 확인. 같은 지연에서 위상만 보정하는 이상적 제어기보다 좋다 \\
@@ -764,10 +770,10 @@ M1 적분 제어기 & 7.29 & -- \\
 
 \textbf{예상과 달랐던 결과.} M6(기울기만)도 M2를 넘었다(\sci{5.91}{-6}). 설계 단계에서는 ``기울기만으로는 섬광 상쇄 불가''를 보이려는 비교군이었다. 섬광은 고층 위상의 굴곡이 전파되며 생기므로 위상 기록에서 일부를 추정할 수 있기 때문으로 해석한다. 실제로 제트기류가 느려 시간 정보가 부족한 10~m/s에서는 M6가 \sci{8.13}{-6}으로 M2 수준까지 나빠진다(\ref{sec:wind}절). 초점면 정보의 추가 이득은 1.3배다.
 
-\begin{figure*}[!t]
+\begin{figure*}[tb]
 \centering
-\includegraphics[width=\textwidth]{fig3_focal_images.png}
-\caption{모델별 코로나그래프 초점면 영상. 같은 컬러바로 그렸고, 노란 원 안에 대비 \sci{3}{-5}인 행성을 $+6$~\lD에 주입하였다. 점선이 다크홀 경계다.}
+\includegraphics[width=0.8\textwidth]{fig3_focal_images.png}
+\caption{모델별 코로나그래프 초점면 영상. 같은 컬러바로 그렸고, 노란 원 안에 대비 \sci{3}{-5}인 행성을 $+6$~\lD에 주입하였다. 점선이 다크홀 경계다. 영상은 에피소드 1개의 200~ms 누적 노출이고, 각 패널 제목의 \Cr와 SNR은 테스트 50 에피소드의 평균이고, 인공지능 모델은 학습 시드 3개의 평균이다.}
 \label{fig:focal}
 \end{figure*}
 
@@ -781,72 +787,23 @@ M1 적분 제어기 & 7.29 & -- \\
 
 대가는 좌측 반평면이다(그림~\ref{fig:paradox}). M5b의 좌측 대비는 우측의 \textbf{6.8배}이고, M2 대비로는 \textbf{3.75배} 밝아졌다. 이 3.75라는 숫자가 \ref{sec:halfplane}절이 예측한 4배와 맞는다(LPH 3.56배, 정적 오라클 3.66배). 서로 다른 세 구현에서 같은 비율이 나왔다는 점이 이론 설명의 근거다.
 
-\begin{figure*}[!t]
+\begin{figure*}[tb]
 \centering
 \includegraphics[width=0.86\textwidth]{fig4_paradox.png}
-\caption{역설과 반평면 비대칭. (a) 위상 RMS 대 다크홀 대비, (b) 좌우 반평면 비대칭, (c) 비공통경로수차 비교, (d) 반경 방향 대비 곡선. (a)--(c)에는 인공지능 없는 LPH도 함께 그렸다.}
+\caption{위상 RMS와 다크홀 대비의 역설, 그리고 반평면 비대칭. (a) 위상 RMS 대 다크홀 대비, (b) 좌우 반평면 비대칭, (c) 비공통경로수차 비교, (d) 반경 방향 대비 곡선. (a)--(c)에는 인공지능 없는 LPH도 함께 그렸다.}
 \label{fig:paradox}
 \end{figure*}
 
 \subsection{조건 스윕: 어디까지 통하는가}\label{sec:sweeps}
 
-스윕 점마다 24 에피소드 $\times$ 120~ms(대역폭은 계산량 때문에 12 에피소드), \Cr\ 기준이다(그림~\ref{fig:sweeps}, 표~\ref{tab:sweeps}). 스윕의 메인 조건 값과 표~\ref{tab:main}의 값이 조금 다른 것은 에피소드 수와 길이가 달라서다(예: LPH는 테스트 50 에피소드에서 6.01, 스윕 24 에피소드에서 6.02, 대역폭 스윕 12 에피소드에서 6.12, 단위 $10^{-6}$). 차이는 2\% 안쪽이므로 아래 논의에는 영향을 주지 않는다. \textbf{스윕 표 안에서는 같은 에피소드 집합끼리만 비교해야 한다.}
+스윕 점마다 24 에피소드 $\times$ 120~ms(대역폭은 계산량 때문에 12 에피소드), \Cr\ 기준이다(그림~\ref{fig:sweeps}, 부록 표~\ref{tab:sweeps}). 스윕의 메인 조건 값과 표~\ref{tab:main}의 값이 조금 다른 것은 에피소드 수와 길이가 달라서다(예: LPH는 테스트 50 에피소드에서 6.01, 스윕 24 에피소드에서 6.02, 대역폭 스윕 12 에피소드에서 6.12, 단위 $10^{-6}$). 차이는 2\% 안쪽이므로 아래 논의에는 영향을 주지 않는다. \textbf{스윕 표 안에서는 같은 에피소드 집합끼리만 비교해야 한다.}
 
-\begin{figure*}[!t]
+\begin{figure*}[tb]
 \centering
 \includegraphics[width=\textwidth]{fig5_sweeps.png}
-\caption{조건 스윕. 수치는 표~\ref{tab:sweeps}에 있다.}
+\caption{조건 스윕. 제트기류 고도, 대역폭, 별 밝기, boiling, 풍속, 풍향 급변의 여섯 가지이고, 인공지능 모델은 시드 3개의 평균 $\pm$ 표준편차다. 수치는 부록 표~\ref{tab:sweeps}에 있다.}
 \label{fig:sweeps}
 \end{figure*}
-
-\begin{table*}[!t]
-\caption{조건 스윕의 \Cr\ (단위 $10^{-6}$). 각 묶음에서 시험하지 않은 제어기는 --로 표시하였다.}\label{tab:sweeps}
-\centering\small
-\setlength{\tabcolsep}{5pt}
-\begin{tabularx}{\textwidth}{@{}Y r r r r r r r r r@{}}
-\toprule
-조건 & M1 & M2 & 이상적 예측기 & LPH & M3 & M4 & M5a & M5b & M6 \\
-\midrule
-\multicolumn{10}{@{}l}{\textbf{(a)} 제트기류 고도 [km]} \\
-0 & 26.0 & 0.792 & -- & 6.15 & 5.30 & 5.12 & 4.83 & 4.81 & 5.01 \\
-5 & 27.2 & 2.13 & -- & 6.15 & 6.63 & 5.81 & 4.31 & 4.44 & 4.88 \\
-10 & 30.3 & 6.02 & -- & 6.03 & 10.5 & 8.88 & 4.19 & 4.42 & 5.38 \\
-12 & 32.0 & 8.21 & -- & 6.02 & 12.7 & 10.6 & 4.19 & 4.44 & 5.67 \\
-15 & 34.9 & 12.1 & -- & 6.09 & 16.5 & 13.9 & 4.27 & 4.62 & 6.61 \\
-\midrule
-\multicolumn{10}{@{}l}{\textbf{(b)} 대역폭 $\Delta\lambda/\lambda$} \\
-0\% & -- & 8.20 & -- & 6.12 & -- & 10.7 & 4.25 & 4.48 & 5.75 \\
-10\% & -- & 8.21 & -- & 6.14 & -- & 10.8 & 4.27 & 4.74 & 5.76 \\
-20\% & -- & 8.27 & -- & 6.27 & -- & 12.0 & 4.35 & 7.76 & 5.79 \\
-\midrule
-\multicolumn{10}{@{}l}{\textbf{(c)} 광자/프레임} \\
-$10^{8}$ & 31.2 & 8.21 & -- & 5.38 & -- & -- & 3.73 & 4.13 & 5.20 \\
-$10^{7}$ & 32.0 & 8.21 & -- & 6.02 & -- & -- & 4.19 & 4.44 & 5.67 \\
-$10^{6}$ & 39.8 & 8.21 & -- & 10.2 & -- & -- & 6.74 & 6.74 & 8.60 \\
-$10^{5}$ & 112 & 8.21 & -- & 33.0 & -- & -- & 19.1 & 21.2 & 23.7 \\
-$10^{4}$ & 170 & 8.21 & -- & 206 & -- & -- & 154 & 243 & 228 \\
-\midrule
-\multicolumn{10}{@{}l}{\textbf{(d)} 지표층 boiling 결맞음 시간} \\
-0.1 s (원 설계값) & 79.6 & 8.13 & 35.8 & 36.8 & -- & -- & 32.5 & 42.3 & 35.7 \\
-0.33 s & 42.4 & 8.20 & 16.5 & 13.2 & -- & -- & 10.3 & 12.9 & 12.2 \\
-1 s (메인) & 32.0 & 8.21 & 11.0 & 6.02 & -- & -- & 4.19 & 4.44 & 5.67 \\
-3.3 s & 28.3 & 8.21 & 9.03 & 3.38 & -- & -- & 2.07 & 2.59 & 3.39 \\
-변화 없음 (동결) & 26.7 & 8.20 & 8.20 & 2.25 & -- & -- & 1.17 & 2.06 & 2.42 \\
-\midrule
-\multicolumn{10}{@{}l}{\textbf{(e)} 제트기류 풍속 [m/s]} \\
-10 & 17.8 & 8.43 & -- & 4.87 & -- & -- & 3.90 & 4.41 & 8.13 \\
-20 & 22.5 & 8.28 & -- & 5.48 & -- & -- & 4.00 & 4.17 & 5.68 \\
-27.5 & 29.2 & 8.24 & -- & 5.89 & -- & -- & 4.14 & 4.37 & 5.63 \\
-35 & 40.5 & 8.25 & -- & 6.39 & -- & -- & 4.35 & 4.70 & 5.86 \\
-45 & 73.7 & 8.28 & -- & 7.34 & -- & -- & 4.93 & 6.07 & 7.32 \\
-\midrule
-\multicolumn{10}{@{}l}{\textbf{(f)} 관측 중 풍향 급변} \\
-없음 & -- & 8.21 & -- & 6.02 & -- & -- & 4.19 & 4.44 & 5.67 \\
-90$^\circ$ & -- & 8.28 & -- & 10.7 & -- & -- & 6.18 & 8.28 & 10.1 \\
-180$^\circ$ & -- & 8.56 & -- & 13.3 & -- & -- & 7.97 & 10.5 & 10.9 \\
-\bottomrule
-\end{tabularx}
-\end{table*}
 
 \subsubsection{제트기류 고도: 섬광 바닥을 제거했다는 직접 증거}\label{sec:alt}
 
@@ -887,9 +844,9 @@ $10^7$에서 $10^8$로 광자를 10배 늘려도 M5b는 7\%만 좋아진다. \te
 \begin{table}[!htb]
 \caption{NCPA가 있을 때의 \Cr\ (단위 $10^{-6}$). ``NCPA 학습''은 NCPA를 학습 분포에 넣어 미세조정한 모델.}\label{tab:ncpa}
 \centering\small
-\begin{tabularx}{\columnwidth}{@{}Y r r@{}}
+\begin{tabularx}{\columnwidth}{@{}B l l@{}}
 \toprule
-제어기 & NCPA 0~nm & NCPA 25~nm \\
+\textbf{제어기} & \textbf{NCPA 0~nm} & \textbf{NCPA 25~nm} \\
 \midrule
 M2 & 8.21 & 15.4 \\
 LPH & 6.02 & 13.3 \\
@@ -915,9 +872,9 @@ M5b (NCPA 학습) & 4.44 & \textbf{4.65} \\
 \caption{인공지능 없는 설계와의 비교 (메인 조건, 테스트 50 에피소드). \Cr\ 단위 $10^{-6}$. 검출률은 SNR $>5$인 에피소드 비율.}\label{tab:ai}
 \centering\small
 \setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\columnwidth}{@{}Y r r r r@{}}
+\begin{tabularx}{\columnwidth}{@{}B l l l l@{}}
 \toprule
-제어기 & \Cr & \makecell[r]{SNR\\(\sci{3}{-5})} & \makecell[r]{검출률\\(\sci{3}{-5})} & \makecell[r]{검출률\\($10^{-5}$)} \\
+\textbf{제어기} & \textbf{\Cr} & \textbf{\makecell[l]{SNR\\(\sci{3}{-5})}} & \textbf{\makecell[l]{검출률\\(\sci{3}{-5})}} & \textbf{\makecell[l]{검출률\\($10^{-5}$)}} \\
 \midrule
 M1 적분 제어기 & 33.2 & 1.1 & 4\% & 0\% \\
 M2 위상 오라클 & 8.16 & 6.1 & 58\% & 8\% \\
@@ -936,22 +893,25 @@ M5b (인공지능, 카메라, 제안) & 4.55 & 18.1 & 100\% & 51\% \\
 
 \textbf{조건을 바꾸면 순위가 갈린다}(표~\ref{tab:rank}).
 
-\begin{table*}[!t]
-\caption{조건에 따른 순위 변화. \Cr, 단위 $10^{-6}$. 두 값은 각각 앞 조건 / 뒤 조건.}\label{tab:rank}
+\begin{table}[!htb]
+\caption{조건에 따른 순위 변화. \Cr, 단위 $10^{-6}$.}\label{tab:rank}
 \centering\small
-\begin{tabularx}{\textwidth}{@{}Y r r r r@{}}
+\begin{tabularx}{\columnwidth}{@{}B l l l l@{}}
 \toprule
-조건 & M2 & LPH & M5a & M5b \\
+\textbf{조건} & \textbf{M2} & \textbf{LPH} & \textbf{M5a} & \textbf{M5b} \\
 \midrule
-제트기류 0 / 15 km & 0.792 / 12.1 & 6.15 / 6.09 & 4.83 / 4.27 & 4.81 / 4.62 \\
+제트기류 0 km & 0.792 & 6.15 & 4.83 & 4.81 \\
+제트기류 15 km & 12.1 & 6.09 & 4.27 & 4.62 \\
 NCPA 25 nm & 15.4 & 13.3 & 11.3 & \textbf{4.65} \\
-광자 $10^{6}$ / $10^{5}$ & 8.21 / 8.21 & 10.2 / 33.0 & 6.74 / 19.1 & 6.74 / 21.2 \\
+광자 $10^{6}$ & 8.21 & 10.2 & 6.74 & 6.74 \\
+광자 $10^{5}$ & 8.21 & 33.0 & 19.1 & 21.2 \\
 대역폭 20\% & 8.27 & \textbf{6.27} & 4.35 & 7.76 \\
-풍향 90$^\circ$ / 180$^\circ$ 급변 & 8.28 / 8.56 & 10.7 / 13.3 & 6.18 / 7.97 & 8.28 / 10.5 \\
+풍향 90$^\circ$ 급변 & 8.28 & 10.7 & 6.18 & 8.28 \\
+풍향 180$^\circ$ 급변 & 8.56 & 13.3 & 7.97 & 10.5 \\
 boiling 0.1 s & 8.13 & 36.8 & 32.5 & 42.3 \\
 \bottomrule
 \end{tabularx}
-\end{table*}
+\end{table}
 
 \begin{itemize}
 \item \textbf{인공지능이 분명히 이기는 곳은 NCPA다}(2.9배, SNR 15.9 대 2.1). 파면센서만 쓰는 방식은 인공지능이든 아니든 NCPA를 볼 수 없다. 어두운 별과 풍향 급변에서도 M5b가 낫다. LPH는 과거 측정을 잊지 않도록 설정했기 때문에 풍향 급변에 느리게 반응한다.
@@ -969,10 +929,10 @@ boiling 0.1 s & 8.13 & 36.8 & 32.5 & 42.3 \\
 
 그림~\ref{fig:loop}는 1~kHz·지연 2~ms로 200~ms를 돌린 기록이다. 영상에서 눈에 띄는 것은 M5b에서만 다크홀의 \textbf{오른쪽 절반이 왼쪽보다 뚜렷하게 어둡다}는 점이다. \ref{sec:halfplane}절이 예측한 좌우 비대칭이 그대로 나타난 것이고, 나머지 세 방식은 좌우가 비슷하다. 곡선은 처음 10--20~ms의 수렴 구간 뒤로 M1 $>$ M3 $>$ M2 $>$ M5b의 순서가 200~ms 내내 유지된다.
 
-\begin{figure*}[!t]
+\begin{figure*}[tb]
 \centering
-\includegraphics[width=0.80\textwidth]{fig6_last_frame.png}
-\caption{폐루프 200~ms의 시간 변화(마지막 프레임). 위쪽은 M1·M2·M3·M5b의 누적 노출 영상(노란 원이 대비 \sci{3}{-5} 행성을 주입한 자리, 점선이 다크홀 경계), 아래쪽은 같은 시간 동안의 순간 우측 대비다(그리는 곡선에만 5~ms 평활화를 적용). 동영상은 \texttt{figs/fig6\_closed\_loop.mp4}.}
+\includegraphics[width=0.85\textwidth]{fig6_last_frame.png}
+\caption{폐루프 200~ms(1~kHz, 지연 2~ms)의 시간 변화. 위쪽은 M1·M2·M3·M5b의 $t = 200$~ms 시점 누적 노출 영상(노란 원이 대비 \sci{3}{-5} 행성을 주입한 자리, 점선이 다크홀 경계), 아래쪽은 같은 시간 동안의 순간 우측 대비다(그리는 곡선에만 5~ms 평활화를 적용). 동영상은 \texttt{figs/fig6\_closed\_loop.mp4}.}
 \label{fig:loop}
 \end{figure*}
 
@@ -982,19 +942,19 @@ boiling 0.1 s & 8.13 & 36.8 & 32.5 & 42.3 \\
 
 \subsubsection{문헌이 측정한 것}\label{sec:lit}
 
-\begin{table*}[!t]
+\begin{table}[!htb]
 \caption{난류가 변하는 속도에 대한 문헌의 측정}\label{tab:lit}
-\centering\small
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.20\textwidth} Y >{\raggedright\arraybackslash}p{0.30\textwidth}@{}}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{0.24\columnwidth} Y Y@{}}
 \toprule
-출처 & 측정한 것 & 값 \\
+\textbf{출처} & \textbf{측정한 것} & \textbf{값} \\
 \midrule
-Guesalaga 외 (2014)\cite{guesalaga2014}, Gemini South 8~m & 바람에 실려 가는 난류층 74개를 하나씩 추적해, 파면센서 기울기의 상관 봉우리가 줄어드는 속도 (풍속 0--24~m/s) & 감쇠 속도 = $0.365 + 0.157\,v$ (초당, $v$는 풍속[m/s]) \\
-Widmann 외 (2017)\cite{widmann2017}, LBT & 대기 전체의 상관 봉우리 (boiling과 층별 풍향 차이가 섞인 값) & 약 16~ms 뒤 90\% (초당 약 6). 같은 논문이 인용한 Schöck \& Spillar(2000)\cite{schock2000}의 값은 25~ms (초당 약 4) \\
-Poyneer \& Véran (2008)\cite{poyneerveran2008}, Gemini North & 제어 가능한 위상 파워 가운데 ``흘러가는 층''으로 식별되는 몫 & 중앙값 30\% (대부분 20--60\%) \\
+Guesalaga 외 (2014), Gemini South 8~m & 바람에 실려 가는 난류층 74개를 하나씩 추적해, 파면센서 기울기의 상관 봉우리가 줄어드는 속도 (풍속 0--24~m/s) & 감쇠 속도 = $0.365 + 0.157\,v$ (초당, $v$는 풍속[m/s]) \\
+Widmann 외 (2017), LBT & 대기 전체의 상관 봉우리 (boiling과 층별 풍향 차이가 섞인 값) & 약 16~ms 뒤 90\% (초당 약 6). 같은 논문이 인용한 Schöck \& Spillar(2000)의 값은 25~ms (초당 약 4) \\
+Poyneer \& Véran (2008), Gemini North & 제어 가능한 위상 파워 가운데 ``흘러가는 층''으로 식별되는 몫 & 중앙값 30\% (대부분 20--60\%) \\
 \bottomrule
 \end{tabularx}
-\end{table*}
+\end{table}
 
 층 하나하나의 감쇠를 잰 것은 Guesalaga 외뿐이므로 이 식을 기준으로 삼았다(표~\ref{tab:lit}). 대기 전체로 잰 값(초당 4--6)은 층이 여럿인 효과가 섞여 있어 상한으로 볼 수 있고, 같은 자릿수다.
 
@@ -1005,9 +965,9 @@ Poyneer \& Véran (2008)\cite{poyneerveran2008}, Gemini North & 제어 가능한
 \begin{table}[!htb]
 \caption{층의 무늬가 유지되는 시간}\label{tab:long}
 \centering\small
-\begin{tabularx}{\columnwidth}{@{}Y r r@{}}
+\begin{tabularx}{\columnwidth}{@{}B l l@{}}
 \toprule
- & \makecell[r]{지표층\\(5--10~m/s)} & \makecell[r]{제트기류층\\(20--35~m/s)} \\
+ & \textbf{\makecell[l]{지표층\\(5--10~m/s)}} & \textbf{\makecell[l]{제트기류층\\(20--35~m/s)}} \\
 \midrule
 실측 식 & 0.52--0.87~s & 0.17--0.29~s \\
 본 연구 메인 조건 & 1~s & 10~s \\
@@ -1034,9 +994,9 @@ Poyneer \& Véran (2008)\cite{poyneerveran2008}, Gemini North & 제어 가능한
 \caption{기울기 상관 봉우리의 시간 변화 (논문과 같은 측정 방법). ``논문''은 Guesalaga 외가 보고한 해당 층의 값.}\label{tab:corr}
 \centering\small
 \setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\columnwidth}{@{}l Y r r r@{}}
+\begin{tabularx}{\columnwidth}{@{}l Y l l l@{}}
 \toprule
-층 & 설정 & 2~ms & 10~ms & 100~ms \\
+\textbf{층} & \textbf{설정} & \textbf{2~ms} & \textbf{10~ms} & \textbf{100~ms} \\
 \midrule
 \multirow{4}{*}{\makecell[l]{지표층\\8.8~m/s}}
  & 논문 & & & 0.87 \\
@@ -1058,7 +1018,7 @@ Poyneer \& Véran (2008)\cite{poyneerveran2008}, Gemini North & 제어 가능한
 \centering\small
 \begin{tabularx}{\columnwidth}{@{}*{4}{>{\centering\arraybackslash}X}@{}}
 \toprule
-원 설계값 & 꺾인 시작 & 메인 조건 & 매끄러운 시작 \\
+\textbf{원 설계값} & \textbf{꺾인 시작} & \textbf{메인 조건} & \textbf{매끄러운 시작} \\
 \midrule
 2.7\% & 1.0\% & 0.27\% & 0.002\% \\
 \bottomrule
@@ -1073,9 +1033,9 @@ Poyneer \& Véran (2008)\cite{poyneerveran2008}, Gemini North & 제어 가능한
 \caption{세 가지 대기에서의 \Cr\ (단위 $10^{-6}$). 괄호는 \sci{3}{-5} 행성의 SNR.}\label{tab:three}
 \centering\small
 \setlength{\tabcolsep}{3.5pt}
-\begin{tabularx}{\columnwidth}{@{}Y r r r@{}}
+\begin{tabularx}{\columnwidth}{@{}B l l l@{}}
 \toprule
- & \makecell[r]{매끄러운\\시작} & \makecell[r]{메인\\조건} & \makecell[r]{꺾인\\시작} \\
+ & \textbf{\makecell[l]{매끄러운\\시작}} & \textbf{\makecell[l]{메인\\조건}} & \textbf{\makecell[l]{꺾인\\시작}} \\
 \midrule
 2 ms 사이에 새로 생기는 몫 & 0.002\% & 0.27\% & 1.0\% \\
 \midrule
@@ -1090,12 +1050,12 @@ M5a 인공지능 -- 반평면 (동공 밝기) & 1.10 (57.2) & 4.28 (18.1) & 12.7
 \end{tabularx}
 \end{table}
 
-\begin{table*}[!t]
+\begin{table*}[tb]
 \caption{대기에 따라 주장이 어떻게 바뀌는가}\label{tab:claims}
 \centering\small
-\begin{tabularx}{\textwidth}{@{}Y l l l@{}}
+\begin{tabularx}{\textwidth}{@{}B l l l@{}}
 \toprule
-주장 & 매끄러운 시작 & 메인 조건 & 꺾인 시작 \\
+\textbf{주장} & \textbf{매끄러운 시작} & \textbf{메인 조건} & \textbf{꺾인 시작} \\
 \midrule
 현행 방식(M1)보다 좋다 & 대비 21배 & 대비 7.3배 & 대비 3.4배 \\
 같은 지연에서 위상만 보정하는 이상적 예측기보다 좋다 & 대비 6.4배 & 대비 2.4배 & 대비 1.3배 (SNR로는 아님) \\
@@ -1113,10 +1073,10 @@ M5a 인공지능 -- 반평면 (동공 밝기) & 1.10 (57.2) & 4.28 (18.1) & 12.7
 \item \textbf{인공지능은 대기의 성질이 바뀌면 다시 학습해야 한다.} 미세조정 전의 M5b는 매끄러운 시작에서 LPH와 같고(2.52 대 2.50, 단위 $10^{-6}$), 꺾인 시작에서는 LPH보다 나쁘다(20.7 대 16.6). LPH는 그 자리에서 계수를 다시 맞추므로 재학습이 필요 없다. 인공지능의 몫은 꺾인 시작 1.16배, 메인 조건 1.3배, 매끄러운 시작 1.9배다.
 \end{itemize}
 
-\begin{figure*}[!t]
+\begin{figure*}[tb]
 \centering
 \includegraphics[width=\textwidth]{fig7_measured_boiling.png}
-\caption{난류가 변하는 속도. (a) 측정에 맞춘 두 모델의 상관 곡선: 0.1초 뒤는 같고 2~ms 뒤는 30배 다르다. (b) 같은 시험을 세 가지 대기에서 반복한 결과.}
+\caption{난류가 변하는 속도. 실측은 0.1초 이후의 상관만 정해 주므로, 그 앞 2~ms를 어떻게 잇느냐에 따라 결론이 갈린다. (a) 측정에 맞춘 두 모델의 상관 곡선: 0.1초 뒤는 같고 2~ms 뒤는 30배 다르다. (b) 같은 시험을 세 가지 대기에서 반복한 결과.}
 \label{fig:boiling}
 \end{figure*}
 
@@ -1124,12 +1084,12 @@ M5a 인공지능 -- 반평면 (동공 밝기) & 1.10 (57.2) & 4.28 (18.1) & 12.7
 
 두 모델을 지지하는 근거를 표~\ref{tab:which}에 나란히 놓았다. 꺾인 시작을 ``실제보다 나쁜 쪽의 끝''이라고 단정할 수도 없다. 빨리 변하는 성분이 섞여 있으면 꺾인 시작보다 나쁠 수 있다.
 
-\begin{table*}[!t]
+\begin{table*}[tb]
 \caption{두 모델 가운데 어느 쪽이 실제에 가까운가}\label{tab:which}
 \centering\small
 \begin{tabularx}{\textwidth}{@{}Y Y@{}}
 \toprule
-꺾인 시작 쪽 근거 & 매끄러운 시작 쪽 근거 \\
+\textbf{꺾인 시작 쪽 근거} & \textbf{매끄러운 시작 쪽 근거} \\
 \midrule
 측정한 논문이 직접 제안한 모델이 시간차 0부터 직선으로 줄어드는 식이다 & 공기의 흐름은 연속적으로 변하므로, 충분히 짧은 시간에는 달라진 정도가 시간의 제곱에 비례해야 한다는 물리적 논거가 있다 \\
 그 논문이 인용한 예측 제어 연구들과 Poyneer \& Véran도 층을 1차 자기회귀로 둔다 & Guesalaga 외가 감쇠 속도를 풍속에 비례한다고(시간보다 이동 거리에 따라 변한다고) 본 것도 이 그림과 맞는다 \\
@@ -1145,11 +1105,11 @@ Poyneer \& Véran의 Altair 자료에는 계수 0.8짜리 넓은 성분이 필�
 제어 한 스텝 전체(파면 재구성, 전기장 추정기, ConvGRU, 제어 헤드)를 연속으로 돌린 값이다(표~\ref{tab:latency}).
 
 \begin{table}[!htb]
-\caption{Batch~1 추론 시간 (FP32 / complex64, \texttt{torch.cuda.Event}, 2000스텝, 다른 프로세스가 없는 GPU)}\label{tab:latency}
+\caption{Batch~1 추론 시간 (FP32와 complex64, 2000스텝). 다른 프로세스가 없는 GPU에서 측정하였다.}\label{tab:latency}
 \centering\small
-\begin{tabularx}{\columnwidth}{@{}Y r r@{}}
+\begin{tabularx}{\columnwidth}{@{}B l l@{}}
 \toprule
-모델 & CUDA 그래프 (ms) & 일반 실행 (ms) \\
+\textbf{모델} & \textbf{CUDA 그래프 (ms)} & \textbf{일반 실행 (ms)} \\
 \midrule
 M3 & 0.39 & 0.87 \\
 M6 & 0.41 & 0.86 \\
@@ -1173,9 +1133,9 @@ M5c (2단계만 / M3 포함) & 0.49 / 0.88 & 1.16 / 2.03 \\
 \caption{2단계 초점면 전용 제어기 M5c (시드 1개). \unitnote.}\label{tab:m5c}
 \centering\small
 \setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\columnwidth}{@{}Y r r r r@{}}
+\begin{tabularx}{\columnwidth}{@{}B l l l l@{}}
 \toprule
- & \Cr & \Cl & \makecell[r]{위상 RMS\\(nm)} & \makecell[r]{SNR\\(\sci{3}{-5})} \\
+ & \textbf{\Cr} & \textbf{\Cl} & \textbf{\makecell[l]{위상 RMS\\(nm)}} & \textbf{\makecell[l]{SNR\\(\sci{3}{-5})}} \\
 \midrule
 1단계만 (M3) & 12.7 & 12.6 & 54 & 5.3 \\
 \textbf{1단계 + M5c} & \textbf{6.23} & 46.4 & 59 & 13.2 \\
@@ -1199,9 +1159,9 @@ M5b (파면센서 + 초점면) & 4.55 & 30.7 & 58 & 18.1 \\
 \begin{table}[!htb]
 \caption{가설별 결론}\label{tab:hypresult}
 \centering\small
-\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{0.28\columnwidth} Y@{}}
+\begin{tabularx}{\columnwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{0.28\columnwidth} Y@{}}
 \toprule
-가설 & 결론 \\
+\textbf{가설} & \textbf{결론} \\
 \midrule
 H1 섬광이 위상 보정의 바닥을 만든다 & \textbf{확인.} 4~m·1.65~\um·12~km에서 지연 0 위상 오라클 바닥 \sci{8.16}{-6}의 약 93\%가 섬광 \\
 H2 반평면 제어로 그 바닥을 넘을 수 있다 & \textbf{조건부 확인.} 정적 문제에서 \sci{6.5}{-10}. 폐루프에서는 2~ms 사이에 새로 생기는 난류가 약 0.5\%보다 적을 때만 \\
@@ -1214,7 +1174,7 @@ H5 1~kHz 실시간 예산에 들어간다 & \textbf{조건부 확인.} CUDA 그�
 
 \subsection{알아낸 것}
 
-\begin{enumerate}[label=(\arabic*)]
+\begin{enumerate}
 \item \textbf{지상 고대비 관측에서 위상을 완벽하게 펴도 남는 빛의 주범은 섬광이다.} 그 바닥은 파장과 무관하고 $h_2^2 D^{-7/3}$에 비례하므로 구경이 작고 제트기류가 높을수록 심해진다. ``더 좋은 파면센서, 더 빠른 제어기''로는 넘을 수 없다.
 \item \textbf{거울 한 장으로 시야의 절반을 포기하면 그 바닥을 뚫을 수 있다.} 진폭 오차는 초점면에서 켤레 대칭인 장을 만들고 거울은 켤레 반대칭인 장만 만들 수 있으므로, 한쪽을 지우면 반대쪽은 4배 밝아진다. 서로 다른 세 구현에서 측정한 값은 3.56--3.75배였다.
 \item \textbf{단, 그것이 성립하는 조건이 있다.} 지연 2~ms 사이에 새로 생기는 난류가 약 0.5\%보다 적어야 한다. 실제 대기가 어느 쪽인지는 읽은 문헌으로 정할 수 없다. 실측에 맞춘 두 모델에서 M2보다 6.4배 좋은 결과와 1.7배 나쁜 결과가 모두 나왔다. \textbf{그래서 본 연구의 결론은 ``완벽한 위상 보정을 넘는다''가 아니라 ``새로 생기는 난류가 약 0.5\%보다 적으면 넘는다''이다.} 현행 방식보다 3.4배 이상 좋다는 것은 세 조건 모두에서 성립한다.
@@ -1237,13 +1197,13 @@ H5 1~kHz 실시간 예산에 들어간다 & \textbf{조건부 확인.} CUDA 그�
 
 \subsection{제한점}\label{sec:limitlist}
 
-\begin{enumerate}[label=(\arabic*)]
+\begin{enumerate}
 \item \textbf{모두 시뮬레이션 결과다.} 실제 망원경이나 실험실 광학계에서 검증하지 않았다.
 \item \textbf{실제 대기에서 M2를 넘는지는 아직 정할 수 없다.} 지연 2~ms 사이에 새로 생기는 난류가 약 0.5\%보다 적어야 하는데, 읽은 문헌에서 이 값을 직접 잰 것은 찾지 못하였다. 0.1초 이후의 측정에 맞춘 두 모델에서 0.002\%(M2보다 6.4배 좋음)와 1.0\%(1.7배 나쁨)가 모두 나왔고, 메인 조건은 그 사이인 0.27\%다.
-\item \textbf{실측 대조 자체의 한계.} 기준으로 삼은 식은 한 관측소의 74개 층에서 나왔고 풍속은 24~m/s까지만 측정되었다. 본 시뮬레이터의 제트기류(20--35~m/s)의 빠른 쪽은 그 식을 늘려 쓴 것이다. 두 모델은 수학적으로 가장 단순한 두 가지를 고른 것이지 실제 대기가 둘 중 하나라는 뜻이 아니다. 매끄러운 시작에서 미세조정한 인공지능은 그 모델의 규칙을 그대로 배웠을 수 있으므로 \textbf{낙관적인 끝}으로 보아야 한다. 측정은 전체 기울기를 뺀 0.5~m 이상의 무늬에 대한 것인데 시뮬레이터는 모든 크기의 무늬를 같은 속도로 바꾼다. 관측 중 풍속이 변하는 효과는 넣지 않았으며, 이 효과는 예측 제어의 이득을 줄인다고 보고되어 있다\cite{vankooten2019}.
+\item \textbf{실측 대조 자체의 한계.} 기준으로 삼은 식은 한 관측소의 74개 층에서 나왔고 풍속은 24~m/s까지만 측정되었다. 본 시뮬레이터의 제트기류(20--35~m/s)의 빠른 쪽은 그 식을 늘려 쓴 것이다. 두 모델은 수학적으로 가장 단순한 두 가지를 고른 것이지 실제 대기가 둘 중 하나라는 뜻이 아니다. 매끄러운 시작에서 미세조정한 인공지능은 그 모델의 규칙을 그대로 배웠을 수 있으므로 \textbf{낙관적인 끝}으로 보아야 한다. 측정은 전체 기울기를 뺀 0.5~m 이상의 무늬에 대한 것인데 시뮬레이터는 모든 크기의 무늬를 같은 속도로 바꾼다. 관측 중 풍속이 변하는 효과는 넣지 않았으며, 이 효과는 예측 제어의 이득을 줄인다고 보고되어 있다(van Kooten 외, 2019).
 \item \textbf{이득의 대부분은 인공지능이 만든 것이 아니다}(\ref{sec:ai}절). LPH는 본 연구에서 만든 한 가지 구현이므로 더 잘 만든 선형 제어기는 차이를 더 줄일 수 있다.
 \item \textbf{학습할 때는 시뮬레이터의 정답을 썼다.} 초점면 영상이나 동공 밝기를 쓰는 모델은 학습 손실에 정답 전기장과 비교하는 보조 항(가중치 0.5)이 있다. 시험할 때는 정답도 프로브도 쓰지 않지만, 실제 망원경에는 이 정답이 없다. 현장 재학습에는 이 항을 빼거나 프로브로 잰 값을 정답으로 써야 하고, 그 경우는 시험하지 않았다.
-\item \textbf{별이 매우 밝아야 한다.} 메인 조건은 프레임(1~ms)당 광자 1000만 개다. 2MASS H 밴드의 0등급 밝기(1024~Jy)\cite{cohen2003}로 환산하면 지름 4~m, 대역폭 10\%, 손실 없음일 때 H 0.7등급이고, 투과율 25\%를 가정하면 H $-0.8$등급이다. 이점이 유지되는 100만 개는 각각 H 3.2등급, 1.7등급이다. 파면센서에도 같은 양의 빛이 따로 들어간다고 가정하였다.
+\item \textbf{별이 매우 밝아야 한다.} 메인 조건은 프레임(1~ms)당 광자 1000만 개다. 2MASS H 밴드의 0등급 밝기(1024~Jy; Cohen 외, 2003)로 환산하면 지름 4~m, 대역폭 10\%, 손실 없음일 때 H 0.7등급이고, 투과율 25\%를 가정하면 H $-0.8$등급이다. 이점이 유지되는 100만 개는 각각 H 3.2등급, 1.7등급이다. 파면센서에도 같은 양의 빛이 따로 들어간다고 가정하였다.
 \item \textbf{절대 수치는 실제 장비와 직접 비교할 수 없다.} 대비와 SNR은 4~m 망원경의 200~ms 노출, 후처리 없는 값이다. 실제 장비가 보고하는 더 깊은 대비는 긴 노출과 후처리를 거친 값이다. 본 연구의 주장은 절대값이 아니라 \textbf{같은 조건에서 방법끼리 비교한 상대값}이다.
 \item \textbf{이점이 있는 조건이 좁다.} 대역폭 20\%에서는 M2 수준(\sci{7.76}{-6}), 프레임당 광자 10만 개에서는 M2보다 나쁘고(\sci{2.12}{-5}), 1만 개에서는 적분 제어기보다도 나쁘다. 제트기류가 약 8--9~km보다 낮으면 위상 오라클이 낫다. 관측 중 풍향이 급변하면 다시 수렴하는 동안 M2 수준이거나 그보다 나쁘다.
 \item \textbf{NCPA 대응은 학습에 NCPA를 넣었을 때만 된다.} 넣지 않은 M5b는 25~nm에서 \sci{1.22}{-5}다.
@@ -1262,7 +1222,7 @@ H5 1~kHz 실시간 예산에 들어간다 & \textbf{조건부 확인.} CUDA 그�
 \centering\small
 \begin{tabularx}{\columnwidth}{@{}l >{\raggedright\arraybackslash}p{0.36\columnwidth} Y@{}}
 \toprule
- & 과제 & 이유 \\
+ & \textbf{과제} & \textbf{이유} \\
 \midrule
 1 & 실제 망원경의 1~kHz 파면센서 기록으로 \textbf{2~ms 앞 예측 오차 측정} & 본 연구 결론을 가르는 단 하나의 미지수(\ref{sec:which}절). 본 연구의 LP와 같은 계산이면 충분하다 \\
 2 & 넓은 대역폭에서의 학습 & 20\%에서 나빠지는 원인이 단색 학습에 있음을 확인하였다(\ref{sec:bw}절) \\
@@ -1275,7 +1235,7 @@ H5 1~kHz 실시간 예산에 들어간다 & \textbf{조건부 확인.} CUDA 그�
 \end{table}
 
 % ================================================================ 참고문헌
-\begin{small}
+\begin{small}\raggedright
 \begin{thebibliography}{99}
 \setlength{\itemsep}{2pt}
 \item[] {\footnotesize 각 항목 끝의 표시는 확인 정도를 뜻한다. [전문 확인]: 전문을 읽고 서지사항을 확인함. [서지 확인]: 서지사항은 확인했으나 초록과 2차 요약으로만 인용함. [서지 미확인]: 권·논문번호를 확인하지 못함. [재인용]: 다른 논문이 인용한 값만 사용함.}
@@ -1327,18 +1287,20 @@ Cohen, M., Wheaton, W. A., \& Megeath, S. T. (2003). Spectral irradiance calibra
 
 % ================================================================ 부록
 \appendix
+\renewcommand{\thetable}{\Alph{section}\arabic{table}}
 \section{산출물과 재현 방법}\label{sec:appendix}
+\setcounter{table}{0}
 
 \subsection{산출물}
 
 코드와 결과 파일의 위치는 표~\ref{tab:artifacts}와 같다.
 
-\begin{table}[!htb]
-\caption{산출물 목록}\label{tab:artifacts}
+\par\medskip\noindent\begin{minipage}{\columnwidth}
+\captionof{table}{산출물 목록}\label{tab:artifacts}
 \centering\small
 \begin{tabularx}{\columnwidth}{@{}Y l@{}}
 \toprule
-종류 & 위치 \\
+\textbf{종류} & \textbf{위치} \\
 \midrule
 광학 시뮬레이터 & \texttt{src/optics.py} \\
 폐루프 엔진 & \texttt{src/loop.py} \\
@@ -1354,9 +1316,10 @@ ConvGRU 제어기와 프로브 없는 추정기 & \texttt{src/model.py} \\
 수치 결과 요약 & \texttt{results/results\_summary.json} \\
 중간 보고서 1--4 & \texttt{reports/checkpoint*.md} \\
 학습 곡선 & \texttt{logs/train\_*.jsonl} \\
+논문 원고와 논문용 그림 & \texttt{paper/main.tex}, \texttt{paper/figs/} \\
 \bottomrule
 \end{tabularx}
-\end{table}
+\end{minipage}\par\medskip
 
 \subsection{재현 방법}
 
@@ -1395,11 +1358,67 @@ done; done
 python -m src.evaluate main --seeds 0 1 2 --boil smooth
 # 그림
 python -m src.figures 1 2 3 4 5 6 7
+# 논문용 그림(paper/figs)
+PAPER_FIGS=1 python -m src.figures 1 2 3 4 5 7
 \end{verbatim}
 }
 
 \section{인공지능 도구 사용 내역}\label{sec:aiuse}
 
 본 연구는 연구용 코드 작성, 수치 계산, 보고서 문장 다듬기에 대화형 인공지능(Claude)을 보조 도구로 사용하였다. 연구 주제의 선정, 가설의 수립, 실험 설계의 결정, 결과의 해석과 모든 결론은 출품자가 판단하였다. 보고서에 실린 모든 수치는 \path{results/} 디렉터리의 실행 결과에서 직접 인용한 것이며, 어떤 수치도 생성형 모델이 만들어 낸 것이 아니다. 제어기로 쓴 신경망은 본 연구에서 설계하고 직접 학습시킨 0.478~M 파라미터 모델이다.
+
+\section{조건 스윕 수치}\label{sec:sweeptable}
+\setcounter{table}{0}
+
+그림~\ref{fig:sweeps}의 수치를 표~\ref{tab:sweeps}에 모았다. 스윕 점마다 24 에피소드 $\times$ 120~ms(대역폭은 12 에피소드)로 평가하였으므로, 표~\ref{tab:main}의 값과 직접 비교하지 말고 같은 묶음 안에서만 비교해야 한다(\ref{sec:sweeps}절).
+
+\begin{table*}[tb]
+\caption{조건 스윕의 \Cr\ (단위 $10^{-6}$). 각 묶음에서 시험하지 않은 제어기는 --로 표시하였다.}\label{tab:sweeps}
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{@{}Y l l l l l l l l l@{}}
+\toprule
+\textbf{조건} & \textbf{M1} & \textbf{M2} & \textbf{이상적 예측기} & \textbf{LPH} & \textbf{M3} & \textbf{M4} & \textbf{M5a} & \textbf{M5b} & \textbf{M6} \\
+\midrule
+\multicolumn{10}{@{}l}{\textbf{(a)} 제트기류 고도 [km]} \\
+0 & 26.0 & 0.792 & -- & 6.15 & 5.30 & 5.12 & 4.83 & 4.81 & 5.01 \\
+5 & 27.2 & 2.13 & -- & 6.15 & 6.63 & 5.81 & 4.31 & 4.44 & 4.88 \\
+10 & 30.3 & 6.02 & -- & 6.03 & 10.5 & 8.88 & 4.19 & 4.42 & 5.38 \\
+12 & 32.0 & 8.21 & -- & 6.02 & 12.7 & 10.6 & 4.19 & 4.44 & 5.67 \\
+15 & 34.9 & 12.1 & -- & 6.09 & 16.5 & 13.9 & 4.27 & 4.62 & 6.61 \\
+\midrule
+\multicolumn{10}{@{}l}{\textbf{(b)} 대역폭 $\Delta\lambda/\lambda$} \\
+0\% & -- & 8.20 & -- & 6.12 & -- & 10.7 & 4.25 & 4.48 & 5.75 \\
+10\% & -- & 8.21 & -- & 6.14 & -- & 10.8 & 4.27 & 4.74 & 5.76 \\
+20\% & -- & 8.27 & -- & 6.27 & -- & 12.0 & 4.35 & 7.76 & 5.79 \\
+\midrule
+\multicolumn{10}{@{}l}{\textbf{(c)} 광자/프레임} \\
+$10^{8}$ & 31.2 & 8.21 & -- & 5.38 & -- & -- & 3.73 & 4.13 & 5.20 \\
+$10^{7}$ & 32.0 & 8.21 & -- & 6.02 & -- & -- & 4.19 & 4.44 & 5.67 \\
+$10^{6}$ & 39.8 & 8.21 & -- & 10.2 & -- & -- & 6.74 & 6.74 & 8.60 \\
+$10^{5}$ & 112 & 8.21 & -- & 33.0 & -- & -- & 19.1 & 21.2 & 23.7 \\
+$10^{4}$ & 170 & 8.21 & -- & 206 & -- & -- & 154 & 243 & 228 \\
+\midrule
+\multicolumn{10}{@{}l}{\textbf{(d)} 지표층 boiling 결맞음 시간} \\
+0.1 s (원 설계값) & 79.6 & 8.13 & 35.8 & 36.8 & -- & -- & 32.5 & 42.3 & 35.7 \\
+0.33 s & 42.4 & 8.20 & 16.5 & 13.2 & -- & -- & 10.3 & 12.9 & 12.2 \\
+1 s (메인) & 32.0 & 8.21 & 11.0 & 6.02 & -- & -- & 4.19 & 4.44 & 5.67 \\
+3.3 s & 28.3 & 8.21 & 9.03 & 3.38 & -- & -- & 2.07 & 2.59 & 3.39 \\
+변화 없음 (동결) & 26.7 & 8.20 & 8.20 & 2.25 & -- & -- & 1.17 & 2.06 & 2.42 \\
+\midrule
+\multicolumn{10}{@{}l}{\textbf{(e)} 제트기류 풍속 [m/s]} \\
+10 & 17.8 & 8.43 & -- & 4.87 & -- & -- & 3.90 & 4.41 & 8.13 \\
+20 & 22.5 & 8.28 & -- & 5.48 & -- & -- & 4.00 & 4.17 & 5.68 \\
+27.5 & 29.2 & 8.24 & -- & 5.89 & -- & -- & 4.14 & 4.37 & 5.63 \\
+35 & 40.5 & 8.25 & -- & 6.39 & -- & -- & 4.35 & 4.70 & 5.86 \\
+45 & 73.7 & 8.28 & -- & 7.34 & -- & -- & 4.93 & 6.07 & 7.32 \\
+\midrule
+\multicolumn{10}{@{}l}{\textbf{(f)} 관측 중 풍향 급변} \\
+없음 & -- & 8.21 & -- & 6.02 & -- & -- & 4.19 & 4.44 & 5.67 \\
+90$^\circ$ & -- & 8.28 & -- & 10.7 & -- & -- & 6.18 & 8.28 & 10.1 \\
+180$^\circ$ & -- & 8.56 & -- & 13.3 & -- & -- & 7.97 & 10.5 & 10.9 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
 
 \end{document}

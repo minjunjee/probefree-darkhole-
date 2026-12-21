@@ -61,20 +61,130 @@ def _fix_log_axis(axis, lim):
     axis.set_minor_formatter(plt.FuncFormatter(_logfmt_minor) if span < 1.6 else plt.NullFormatter())
 
 
+# PAPER_FIGS=1: versions for the two-column paper (paper/figs). The "Fig N." line is dropped because the LaTeX
+# caption carries it, and all text is enlarged so that it stays legible at the printed width.
+PAPER = os.environ.get("PAPER_FIGS") == "1"
+PAPER_FIG = os.path.join(ROOT, "paper", "figs")
+PAPER_LAYOUT = {  # name: (text scale, tight_layout rect or None for a hand-placed layout)
+    "fig1_error_budget.png": (1.3, (0, 0, 1, 1)),
+    "fig2_pipeline.png": (1.25, None),
+    "fig3_focal_images.png": (1.3, None),
+    "fig4_paradox.png": (1.3, (0, 0, 1, 1)),
+    "fig5_sweeps.png": (1.4, (0, 0, 1, 0.9)),
+    "fig7_measured_boiling.png": (1.3, (0, 0.03, 1, 1)),
+}
+
+
 def save(fig, name):
-    os.makedirs(FIG, exist_ok=True)
+    out = PAPER_FIG if PAPER else FIG
+    os.makedirs(out, exist_ok=True)
     for ax in fig.axes:                      # mathtext minus sign needs the DejaVu math font
         if ax.get_xscale() == "log" and not getattr(ax, "_keep_xfmt", False) and not ax.get_xticklabels()[0].get_text().isdigit():
             _fix_log_axis(ax.xaxis, ax.get_xlim())
         if ax.get_yscale() == "log" and not getattr(ax, "_keep_yfmt", False):
             _fix_log_axis(ax.yaxis, ax.get_ylim())
-    fig.savefig(os.path.join(FIG, name), dpi=300, bbox_inches="tight", facecolor="white")
+    if PAPER:
+        _paper_finish(fig, *PAPER_LAYOUT.get(name, (1.0, None)))
+    fig.savefig(os.path.join(out, name), dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     print("saved", name)
 
 
+def _split_outside_math(s):
+    """split at spaces that are not inside $...$ (mathtext must stay in one piece)"""
+    out, cur, math = [], "", False
+    for ch in s:
+        if ch == "$":
+            math = not math
+        if ch == " " and not math:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    out.append(cur)
+    return [w for w in out if w]
+
+
+def _wrap_to(t, r, width, along="width"):
+    size = (lambda: t.get_window_extent(r).width) if along == "width" else (lambda: t.get_window_extent(r).height)
+    if not t.get_text() or "\n" in t.get_text() or size() <= width:
+        return
+    text = t.get_text()
+    if "  (" in text:                        # a parenthetical note after two spaces goes to its own line
+        head, tail = text.split("  (", 1)
+        t.set_text(f"{head}\n({tail}")
+        if size() <= width:
+            return
+        t.set_text(text)
+    lines, cur = [], ""
+    for w in _split_outside_math(t.get_text()):
+        trial = f"{cur} {w}" if cur else w
+        t.set_text(trial)
+        if cur and size() > width:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = trial
+    lines.append(cur)
+    t.set_text("\n".join(lines))
+
+
+def _titles(ax):
+    return [t for t in (ax.title, ax._left_title, ax._right_title) if t.get_text()]
+
+
+def _paper_finish(fig, k, rect):
+    """enlarge text by k, wrap panel titles and axis labels to their panel, redo the layout, then shrink tick labels
+    that collide and keep white in-panel labels inside their panel"""
+    if fig._suptitle is not None:
+        fig._suptitle.set_visible(False)
+    for t in fig.findobj(matplotlib.text.Text):
+        t._paper_size0 = t.get_fontsize() * k
+        t.set_fontsize(t._paper_size0)
+    for _ in range(2):
+        if rect is not None:
+            fig.tight_layout(rect=rect)
+        fig.canvas.draw()
+        r = fig.canvas.get_renderer()
+        for ax in fig.axes:
+            b = ax.get_window_extent(r)
+            for t in _titles(ax):
+                _wrap_to(t, r, b.width * 1.02)
+            _wrap_to(ax.xaxis.label, r, b.width * 1.1)
+            _wrap_to(ax.yaxis.label, r, b.height * 1.05, along="height")
+    if rect is not None:                     # final layout; the fixes below only shrink or move text inside a panel
+        fig.tight_layout(rect=rect)
+    fig.canvas.draw()
+    r = fig.canvas.get_renderer()
+    for ax in fig.axes:
+        lo, hi = sorted(ax.get_xlim())
+        for _ in range(8):
+            labs = [lb for lb, v in zip(ax.get_xticklabels(), ax.get_xticks()) if lb.get_text() and lo <= v <= hi]
+            ext = sorted((lb.get_window_extent(r) for lb in labs), key=lambda e: e.x0)
+            if len(ext) < 2 or all(a.x1 + 3 <= c.x0 for a, c in zip(ext[:-1], ext[1:])):
+                break
+            size = labs[0].get_fontsize()
+            if size <= plt.rcParams["font.size"] * 0.95:
+                break
+            ax.tick_params(axis="x", labelsize=size * 0.93)
+            fig.canvas.draw()
+        b = ax.get_window_extent(r)
+        for t in ax.texts:
+            if matplotlib.colors.to_hex(t.get_color()) != "#ffffff":
+                continue
+            e = t.get_window_extent(r)
+            while e.x1 > b.x1 - 4 and t.get_fontsize() * 0.95 >= t._paper_size0 / k:
+                t.set_fontsize(t.get_fontsize() * 0.95)
+                e = t.get_window_extent(r)
+            if e.x1 > b.x1 - 4:
+                x, y = ax.transData.transform(t.get_position())
+                t.set_position(ax.transData.inverted().transform((x - (e.x1 - b.x1 + 8), y)))
+
+
 def _spread(vals, min_ratio):
     """Push direct labels apart on a log axis: returns label positions >= min_ratio apart (order preserved)."""
+    if PAPER:                                # larger text in the paper versions needs wider spacing
+        min_ratio = min_ratio ** 1.3
     order = np.argsort(vals)
     pos = np.array(vals, float)
     for a, b in zip(order[:-1], order[1:]):
@@ -179,7 +289,7 @@ def fig1():
               (0.9997, f"{tag}_alpha_0.9997_0.99997")]
         x = [-1e-3 / math.log(a) for a, _ in al]
         y = [b[k]["halfplane_causal_bound(ideal pred)"] for _, k in al]
-        ax.plot(x, y, "-", marker=mk, color=c, lw=2, ms=7, mec="white", mew=0.8, label=f"{lab}: 인과적 반평면 한계")
+        ax.plot(x, y, "-", marker=mk, color=c, lw=2, ms=7, mec="white", mew=0.8, label=lab if PAPER else f"{lab}: 인과적 반평면 한계")
         m2 = b[al[0][1]]["M2_phase_oracle(scint on)"]
         ax.plot([x[0], x[-1] * 1.6], [m2, m2], "--", color=c, lw=1.2)
         ax.text(x[-1] * 1.65, m2, "M2", color="#191919", fontsize=8, va="center")
@@ -189,7 +299,7 @@ def fig1():
     ax.set_xlabel("지표층 boiling 결맞음 시간 τc [s]")
     ax.set_ylabel("$C_{right}$")
     ax.set_title("(d) 지연 2프레임에서 도달 가능한 한계 vs 위상 오라클 M2(점선)", loc="left")
-    ax.legend(fontsize=8, loc="upper right")
+    ax.legend(fontsize=8, loc="upper right", title="인과적 반평면 한계" if PAPER else None)
     fig.suptitle("Fig 1. 오차 예산: 대기 섬광은 언제 진짜 병목이 되는가", x=0.02, ha="left", fontsize=13)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
     save(fig, "fig1_error_budget.png")
@@ -318,7 +428,8 @@ def fig4(name="main_seeds012"):
                     ms=12 if m == "LPH" else 9, mec="white", mew=0.9, capsize=2, zorder=4 if m == "LPH" else 3)
         # keep the labels of the close points apart (M6 and LPH nearly coincide)
         dxy, ha = {"M5b": ((-9, -4), "right"), "M5a": ((10, -3), "left"), "LPH": ((-9, 7), "right"),
-                   "M6": ((22, 7), "left") if "LPH" in agg else ((7, 5), "left")}.get(m, ((7, 5), "left"))
+                   "M6": ((22, 7), "left") if "LPH" in agg else ((7, 5), "left"),
+                   **({"M1": ((-9, -4), "right")} if PAPER else {})}.get(m, ((7, 5), "left"))
         ax.annotate(LAB[m], (a["phase_rms_rad"] * lam_nm / (2 * np.pi), a["C_right"]), textcoords="offset points", xytext=dxy, ha=ha, fontsize=8)
     ax.set_yscale("log")
     ax.grid(True)
@@ -402,7 +513,7 @@ def fig4(name="main_seeds012"):
 # ------------------------------------------------------------------ Fig 5
 def fig5():
     sw = J("sweeps.json")
-    panels = [("altitude_km", "제트기류 고도 $h_2$ [km]", "(a) 고도 스위프", False), ("bandwidth", "대역폭 Δλ/λ", "(b) 대역폭(색수차) 스위프", False),
+    panels = [("altitude_km", "제트기류 고도 $h_2$ [km]", "(a) 고도 스위프", False), ("bandwidth", "대역폭 Δλ/λ [%]" if PAPER else "대역폭 Δλ/λ", "(b) 대역폭(색수차) 스위프", False),
               ("n_phot", "프레임당 광자 수", "(c) 별 밝기(광자) 스위프", True), ("boiling_alpha", "지표층 boiling 결맞음 시간 [s]  (0.1 s = 원 설계값, 1 s = 메인)", "(d) boiling 스위프", True),
               ("jet_speed", "제트기류 풍속 [m/s]", "(e) 풍속 스위프", False), ("wind_flip_deg", "관측 중 풍향 급변 [°]", "(f) 풍향 급변 OOD", False)]
     fig, axs = plt.subplots(2, 3, figsize=(14.5, 8.2))
@@ -426,7 +537,7 @@ def fig5():
             ax.set_xscale("log")
         if key == "bandwidth":
             ax.set_xticks(xs)
-            ax.set_xticklabels([f"{100 * x:g} %" for x in xs])
+            ax.set_xticklabels([f"{100 * x:g}" if PAPER else f"{100 * x:g} %" for x in xs])
         if key in ("altitude_km", "jet_speed", "wind_flip_deg"):
             ax.set_xticks(xs)
             ax.set_xticklabels([f"{x:g}" for x in xs])
